@@ -1,6 +1,6 @@
 // Audits the tool registry for the SEO rules in CLAUDE.md.
 // Run with: npm run audit
-import { tools } from "../.audit/tools.js";
+import { CATEGORIES, tools } from "../.audit/tools.js";
 
 const problems = [];
 const notes = [];
@@ -9,6 +9,7 @@ const problem = (slug, text) => problems.push(`${slug}: ${text}`);
 const norm = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const squash = (text) => norm(text).replace(/ /g, "");
 const slugs = new Set(tools.map((tool) => tool.slug));
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 // 1. One primary keyword per page, never shared.
 const byKeyword = new Map();
@@ -58,19 +59,32 @@ for (const tool of tools) {
   }
   if (!tool.blurb || tool.blurb.length > 56) problem(tool.slug, "blurb missing or over 56 characters");
 
-  // 6. Secondary keywords should appear in the page text.
+  // 6. Every secondary keyword must appear naturally in the page text.
   const body = norm(
     [tool.shortAnswer, ...tool.howItWorks, ...tool.facts.map((fact) => `${fact.label} ${fact.value}`), ...tool.faqs.flatMap((faq) => [faq.q, faq.a])].join(" "),
   );
   const missing = tool.secondaryKeywords.filter((keyword) => !body.includes(norm(keyword)));
-  if (missing.length === tool.secondaryKeywords.length) {
-    notes.push(`${tool.slug}: none of its secondary keywords appear word for word in the page text`);
+  if (missing.length > 0) {
+    problem(tool.slug, `missing secondary keywords in page text: ${missing.join(", ")}`);
   }
 
-  // 7. Plain text rules.
+  // 7. Plain text rules and date format.
+  if (tool.updatedAt && !DATE_RE.test(tool.updatedAt)) {
+    problem(tool.slug, `updatedAt "${tool.updatedAt}" must be YYYY-MM-DD`);
+  }
   const all = JSON.stringify(tool);
   if (/[–—]/.test(all)) problem(tool.slug, "contains an en or em dash");
   if (/!/.test(tool.shortAnswer + tool.howItWorks.join(" ") + tool.faqs.map((faq) => faq.a).join(" "))) problem(tool.slug, "contains an exclamation mark");
+}
+
+for (const category of CATEGORIES) {
+  if (category.updatedAt && !DATE_RE.test(category.updatedAt)) {
+    problem(`category:${category.id}`, `updatedAt "${category.updatedAt}" must be YYYY-MM-DD`);
+  }
+  const all = JSON.stringify(category);
+  if (/[–—]/.test(all)) problem(`category:${category.id}`, "contains an en or em dash");
+  const faqAnswers = (category.faqs ?? []).map((faq) => faq.a).join(" ");
+  if (/!/.test(category.intro + " " + faqAnswers)) problem(`category:${category.id}`, "contains an exclamation mark");
 }
 
 // 8. No two pages share body text. Compares every sentence of the short

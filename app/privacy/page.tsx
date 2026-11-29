@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/seo";
+import { jsonLdHtml, pageJsonLd } from "@/lib/jsonld";
 import { Prose } from "@/components/Prose";
 import { SITE_NAME } from "@/lib/site";
 
+const DESCRIPTION =
+  "Files you use on worldof.tools are processed in your browser and never uploaded. This page lists the analytics, cookies and storage the site uses.";
+
 export const metadata: Metadata = pageMeta({
   title: `Privacy at ${SITE_NAME}`,
-  description:
-    "Files you use on worldof.tools are processed in your browser and never uploaded. This page lists the analytics, cookies and storage the site uses.",
+  description: DESCRIPTION,
   path: "/privacy",
 });
 
@@ -42,6 +45,17 @@ const STORAGE: { name: string; kind: string; keeps: string; why: string }[] = [
 export default function PrivacyPage() {
   return (
     <Prose>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={jsonLdHtml(
+          pageJsonLd({
+            title: `Privacy at ${SITE_NAME}`,
+            description: DESCRIPTION,
+            path: "/privacy",
+            dateModified: "2026-11-12",
+          }),
+        )}
+      />
       <h1 className="mt-10 text-3xl font-semibold sm:text-4xl">Privacy</h1>
       <p className="text-sm text-muted">Last updated {UPDATED}.</p>
 

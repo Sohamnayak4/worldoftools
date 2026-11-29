@@ -30,7 +30,52 @@ export function CategoryPage({ category }: { category: CategoryInfo }) {
         ))}
       </ul>
 
-      <section className="mt-10">
+      {category.comparison && (
+        <section className="mt-12 border-t border-line pt-8">
+          <h2 className="text-2xl font-semibold">{category.comparison.heading}</h2>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-line text-muted">
+                  {category.comparison.columns.map((column) => (
+                    <th key={column} scope="col" className="py-2 pr-4 font-medium">
+                      {column}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="tabular-nums">
+                {category.comparison.rows.map((row) => (
+                  <tr key={row[0]} className="border-b border-line last:border-b-0">
+                    {row.map((cell, index) => (
+                      <td
+                        key={`${row[0]}-${index}`}
+                        className={`py-2.5 pr-4 ${index === 0 ? "font-medium" : "text-muted"}`}
+                      >
+                        {cell}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {category.faqs && category.faqs.length > 0 && (
+        <section className="mt-12 border-t border-line pt-8">
+          <h2 className="text-2xl font-semibold">Questions</h2>
+          {category.faqs.map((faq) => (
+            <div key={faq.q} className="mt-5 max-w-[65ch]">
+              <h3 className="font-sans text-base font-semibold">{faq.q}</h3>
+              <p className="mt-1">{faq.a}</p>
+            </div>
+          ))}
+        </section>
+      )}
+
+      <section className="mt-12 border-t border-line pt-8">
         <h2 className="text-xl font-semibold">Other tools</h2>
         <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
           {others.map((item) => (

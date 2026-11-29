@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/seo";
+import { jsonLdHtml, pageJsonLd } from "@/lib/jsonld";
 import { AdForm } from "@/components/AdForm";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { AD_PLANS, MAX_SPONSORS } from "@/lib/ads";
@@ -7,12 +8,14 @@ import { getSponsors } from "@/lib/sponsors";
 import { SITE_NAME } from "@/lib/site";
 import { getTraffic } from "@/lib/traffic";
 import { LiveCount } from "@/components/LiveCount";
-import { tools } from "@/lib/tools";
+import { SITE_UPDATED_AT, tools } from "@/lib/tools";
+
+const DESCRIPTION =
+  "Show your product in a sponsored spot on worldof.tools for 30 or 7 days. A plain link with your site icon, your name and one line of text. No tracking.";
 
 export const metadata: Metadata = pageMeta({
   title: `Advertise on ${SITE_NAME}`,
-  description:
-    "Show your product in a sponsored spot on worldof.tools for 30 or 7 days. A plain link with your site icon, your name and one line of text. No tracking.",
+  description: DESCRIPTION,
   path: "/advertise",
 });
 
@@ -21,6 +24,17 @@ export default async function AdvertisePage() {
   const traffic = await getTraffic();
   return (
     <article className="mx-auto max-w-[880px]">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={jsonLdHtml(
+          pageJsonLd({
+            title: `Advertise on ${SITE_NAME}`,
+            description: DESCRIPTION,
+            path: "/advertise",
+            dateModified: SITE_UPDATED_AT,
+          }),
+        )}
+      />
       <Breadcrumb trail={[]} />
       <h1 className="mt-2 text-3xl font-semibold sm:text-4xl">
         Advertise on {SITE_NAME}

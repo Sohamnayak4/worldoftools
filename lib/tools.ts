@@ -12,6 +12,12 @@ export type Category = "video" | "audio" | "image" | "pdf" | "text" | "utility";
 // "none" is for small tools that need no worker, like the word counter.
 export type Engine = "video" | "image" | "pdf" | "text" | "none";
 
+export type CategoryComparison = {
+  heading: string;
+  columns: string[];
+  rows: string[][];
+};
+
 export type CategoryInfo = {
   id: Category;
   // Short name for navigation.
@@ -21,7 +27,13 @@ export type CategoryInfo = {
   metaDescription: string;
   // Two or three plain sentences shown above the tool list.
   intro: string;
+  // Last meaningful update date, as YYYY-MM-DD.
+  updatedAt?: string;
+  comparison?: CategoryComparison;
+  faqs?: Faq[];
 };
+
+export const SITE_UPDATED_AT = "2026-11-29";
 
 // Each category has its own page at /<id>, built from this list.
 export const CATEGORIES: CategoryInfo[] = [
@@ -34,6 +46,37 @@ export const CATEGORIES: CategoryInfo[] = [
       "Compress video to a size, trim it, convert MOV or WebM to MP4, remove the sound or make a GIF. Your browser does the work, so the video is not uploaded.",
     intro:
       "Compress, trim and convert videos on your own device. Your browser's built-in video encoder does the work, so the video is never uploaded. The presets for Discord, WhatsApp, email, Instagram, Telegram and Slack use each platform's published limit.",
+    updatedAt: "2026-11-29",
+    comparison: {
+      heading: "Platform video upload limits",
+      columns: ["Platform", "Limit", "Default target here", "Checked"],
+      rows: [
+        ["Discord (free)", limits.discordFree.display, "20 MB", limits.discordFree.checked],
+        ["Discord (Nitro Basic)", limits.discordNitroBasic.display, "Type 50 MB", limits.discordNitroBasic.checked],
+        ["WhatsApp (slow connection)", limits.whatsappVideoSlow.display, "64 MB", limits.whatsappVideoSlow.checked],
+        ["WhatsApp (fast connection)", limits.whatsappVideoFast.display, "Type 100 MB", limits.whatsappVideoFast.checked],
+        ["Gmail / Outlook / Yahoo", limits.gmail.display, "18 MB (with send overhead)", limits.gmail.checked],
+        ["iCloud Mail", limits.icloudMail.display, "18 MB", limits.icloudMail.checked],
+        ["Instagram Stories (API docs)", limits.instagramStories.display, "100 MB", limits.instagramStories.checked],
+        ["Instagram Reels (API docs)", limits.instagramReels.display, "Type 300 MB", limits.instagramReels.checked],
+        ["Slack", limits.slack.display, "1000 MB", limits.slack.checked],
+        ["Telegram (free)", limits.telegram.display, "2000 MB", limits.telegram.checked],
+      ],
+    },
+    faqs: [
+      {
+        q: "How do these video tools work without uploading my file?",
+        a: "They use your browser's built-in WebCodecs encoder and read the file in a stream on your own device. Nothing is sent to a server.",
+      },
+      {
+        q: "Which browsers support the video compressor and converter?",
+        a: "Current versions of Chrome, Edge, Safari and Firefox support WebCodecs for H.264 MP4 output. Older browsers show a message instead of starting.",
+      },
+      {
+        q: "When is a video copied without losing quality?",
+        a: "Muting a video always copies the picture unchanged, MOV to MP4 copies H.264 video unchanged, and trimming copies the clip when your cut lands near a key frame.",
+      },
+    ],
   },
   {
     id: "audio",
@@ -44,6 +87,32 @@ export const CATEGORIES: CategoryInfo[] = [
       "Convert WAV or M4A to MP3, make MP3 files smaller and trim audio in your browser. The sound file stays on your device.",
     intro:
       "Convert to MP3, make MP3 files smaller and cut audio to length. MP3, WAV and M4A files are trimmed without re-encoding, and MP3 files are made by the LAME encoder running in your browser.",
+    updatedAt: "2026-11-29",
+    comparison: {
+      heading: "MP3 bitrate guide",
+      columns: ["Bitrate", "Approx. size per minute", "Best use"],
+      rows: [
+        ["320 kbps", "2.4 MB", "Archiving WAV recordings with minimal loss"],
+        ["192 kbps", "1.4 MB", "Default for music and general listening"],
+        ["128 kbps", "1.0 MB", "Balanced compression for music"],
+        ["96 kbps", "0.7 MB", "Half the size of 192 kbps; default for MP3 compression"],
+        ["64 kbps", "0.5 MB", "Speech, voice memos and podcasts"],
+      ],
+    },
+    faqs: [
+      {
+        q: "Which audio files can I trim without losing quality?",
+        a: "MP3, WAV and M4A files are trimmed without re-encoding, so their sound quality stays identical. OGG and FLAC files are saved as MP3.",
+      },
+      {
+        q: "What makes MP3 files smaller here?",
+        a: "The LAME encoder runs inside a Web Worker in your browser and re-encodes the audio at a lower bitrate, such as 96 kbps or 64 kbps.",
+      },
+      {
+        q: "Can I convert DRM-protected Apple Music files?",
+        a: "No. Copy-protected M4A files cannot be decoded by a browser. Unprotected M4A files and iPhone voice memos work.",
+      },
+    ],
   },
   {
     id: "image",
@@ -54,6 +123,33 @@ export const CATEGORIES: CategoryInfo[] = [
       "Compress images to 20, 50, 100 or 200 KB, resize, crop, and convert between JPG, PNG, WebP and HEIC. Photos are processed in your browser.",
     intro:
       "Compress images to a set size, resize and crop them, and convert between JPG, PNG, WebP, SVG and HEIC. There are also tools for passport and form photos, favicons, and removing the location and camera details from a photo.",
+    updatedAt: "2026-11-29",
+    comparison: {
+      heading: "Image size targets and format guide",
+      columns: ["Preset or format", "Typical target", "Transparency", "Common use"],
+      rows: [
+        ["20 KB JPG", "20 KB", "White background", "Scanned signatures and small icons"],
+        ["50 KB JPG", "50 KB", "White background", "Online application form portraits"],
+        ["100 KB JPG", "100 KB", "White background", "ID photos, profile pictures and document scans"],
+        ["200 KB JPG", "200 KB", "White background", "Listings, blog images and email attachments"],
+        ["PNG", "Lossless", "Kept", "Screenshots, logos and sharp text"],
+        ["WebP", "Smaller than JPG/PNG", "Kept", "Fast website images (Chrome, Edge and Firefox)"],
+      ],
+    },
+    faqs: [
+      {
+        q: "How do the target-size image tools stay under 20 KB or 50 KB?",
+        a: "They lower JPEG quality first down to 60. If the file is still over your limit, they scale the pixel dimensions down and check again before download.",
+      },
+      {
+        q: "Are transparent areas kept when converting images?",
+        a: "PNG and WebP keep transparency. JPG and PDF pages do not support transparency, so see-through pixels are placed on a white background.",
+      },
+      {
+        q: "Do iPhone HEIC photos work on Windows and Android browsers?",
+        a: "Yes. Safari decodes HEIC directly, and other browsers load an in-browser HEIC decoder on your device without uploading the photo.",
+      },
+    ],
   },
   {
     id: "pdf",
@@ -64,6 +160,31 @@ export const CATEGORIES: CategoryInfo[] = [
       "Merge PDFs, split them into pages and turn pages into JPG pictures in your browser. Merging and splitting keep text selectable.",
     intro:
       "Join PDFs, split them into pages, and turn pages into JPG pictures. Merging and splitting copy pages as they are, so text stays selectable and nothing is redrawn.",
+    updatedAt: "2026-11-29",
+    comparison: {
+      heading: "PDF tools compared",
+      columns: ["Tool", "Input", "Output", "Text selectable"],
+      rows: [
+        ["Merge PDFs", "2 to 50 PDFs", "One merged.pdf", "Yes, pages copied as-is"],
+        ["Split PDF", "1 PDF", "ZIP per page or 1 PDF of chosen pages", "Yes, pages copied as-is"],
+        ["PDF to JPG", "1 PDF (up to 100 pages)", "JPG or ZIP at 72, 150 or 300 DPI", "No, rendered as images"],
+        ["Image to PDF", "1 to 50 images", "One PDF (image size, A4 or Letter)", "No, embedded as JPG"],
+      ],
+    },
+    faqs: [
+      {
+        q: "Does merging or splitting a PDF change its text or layout?",
+        a: "No. Merging and splitting copy each PDF page as-is rather than redrawing it, so fonts, vector graphics and selectable text stay intact.",
+      },
+      {
+        q: "Can I use password-protected PDFs?",
+        a: "No. Encrypted PDFs must be unlocked in a PDF viewer before merging, splitting or converting pages to JPG.",
+      },
+      {
+        q: "Which DPI should I pick for PDF to JPG?",
+        a: "Use 72 DPI for small web previews, 150 DPI for clear reading on screen, and 300 DPI when you plan to print the pages.",
+      },
+    ],
   },
   {
     id: "text",
@@ -74,6 +195,29 @@ export const CATEGORIES: CategoryInfo[] = [
       "Count words, characters and reading time, or change text to sentence case, title case, camelCase and more. Nothing you type is sent anywhere.",
     intro:
       "Count words and characters, and change the case of text. What you type stays in your browser and is gone when you close the page.",
+    updatedAt: "2026-11-29",
+    comparison: {
+      heading: "Text tools overview",
+      columns: ["Tool", "Main output", "Key detail"],
+      rows: [
+        ["Word counter", "Words, characters, sentences, paragraphs", "Reading time at 200 wpm and speaking time at 130 wpm"],
+        ["Case converter", "Sentence, lower, UPPER, Title, camel, snake, kebab", "Drops punctuation for code and filename styles"],
+      ],
+    },
+    faqs: [
+      {
+        q: "Does the word counter handle emoji and non-English scripts?",
+        a: "Yes. Characters are counted by user-visible symbols so emoji count as one character, and words use the browser's Intl.Segmenter rules.",
+      },
+      {
+        q: "Is any pasted text stored or logged?",
+        a: "No. Everything runs synchronously in memory in your browser tab and disappears as soon as you close or reload the page.",
+      },
+      {
+        q: "How does Title Case handle short words?",
+        a: "Small words such as a, an, and, of and the stay lowercase unless they appear as the first or last word.",
+      },
+    ],
   },
   {
     id: "utility",
@@ -84,6 +228,32 @@ export const CATEGORIES: CategoryInfo[] = [
       "Make QR codes and passwords, format JSON, encode Base64 and work out percentages. Each tool runs in your browser as you type.",
     intro:
       "Make QR codes and passwords, format JSON, encode and decode Base64, and work out percentages. These tools need no file and give answers as you type.",
+    updatedAt: "2026-11-29",
+    comparison: {
+      heading: "Utility tools overview",
+      columns: ["Tool", "Output formats or options", "Runs in browser"],
+      rows: [
+        ["QR code generator", "Static PNG (256 to 1024 px) or SVG", "Yes, static codes that never expire"],
+        ["Password generator", "8 to 128 chars with entropy in bits", "Uses crypto.getRandomValues"],
+        ["JSON formatter", "2/4 spaces, tabs, minified, sorted keys", "Uses browser JSON parser"],
+        ["Base64 encode and decode", "Standard or URL-safe Base64 (UTF-8)", "Instant encode and decode"],
+        ["Percentage calculator", "Percent of, share, percentage change", "Shows formula under every answer"],
+      ],
+    },
+    faqs: [
+      {
+        q: "Do QR codes created here expire or track scans?",
+        a: "No. The link or text is encoded directly into the QR pattern, so scans go straight to your destination without passing through this site.",
+      },
+      {
+        q: "How random are the generated passwords?",
+        a: "Passwords are generated with window.crypto.getRandomValues in your browser and are never stored or transmitted.",
+      },
+      {
+        q: "Can the JSON formatter validate syntax errors?",
+        a: "Yes. Invalid JSON shows the browser parser's error message along with the exact line and column number.",
+      },
+    ],
   },
 ];
 
@@ -215,6 +385,8 @@ export type Tool = {
   faqs: Faq[];
   // Slugs of related tools. Slugs not in the registry yet are skipped.
   relatedSlugs: string[];
+  // Last meaningful update date, as YYYY-MM-DD.
+  updatedAt?: string;
 };
 
 // A facts row for a platform limit, with its official source link.
@@ -603,26 +775,27 @@ export const tools: Tool[] = [
     },
     input: VIDEO_INPUT,
     actionLabel: "Compress video",
-    primaryKeyword: "compress video to specific size",
+    primaryKeyword: "compress video to size",
     secondaryKeywords: [
+      "compress video to specific size",
       "compress video to 10mb",
       "reduce video file size",
       "video size reducer",
       "make video smaller",
     ],
-    title: "Compress video to specific size, free and private",
-    h1: "Compress video to specific size",
+    title: "Compress video to size, free and private",
+    h1: "Compress video to size",
     blurb: "Type any target in MB, bitrate is set to fit it",
     metaDescription:
       "Compress a video to a specific size in MB. Pick the target, and the tool fits the file under it in your browser. No upload, no account.",
     shortAnswer:
-      "To compress a video to a specific size, pick the file, type the size you need in MB, and press Compress video. The tool sets the bitrate from your target size and the video length, then checks that the result fits.",
+      "To compress video to specific size in MB, pick the file, type the target you need, and press Compress video. This browser video size reducer sets the bitrate from your target and the clip length, then checks that the result fits.",
     howItWorks: [
       "Pick a video from your phone or computer. It stays on your device.",
-      "Type the target size in MB. The default is 10 MB.",
+      "Type the target size in MB, such as to compress video to 10MB, which is the default.",
       "The tool divides the target size by the video length to get a bitrate, and leaves a small safety margin.",
       "If that bitrate is too low to look good, it also lowers the resolution to reduce video file size cleanly.",
-      "It checks the result. If the file is over the target, it tries again lower. Then you download it.",
+      "It checks the result so you can make video smaller without overshooting. If the file is over the target, it tries again lower before you download it.",
     ],
     facts: [
       { label: "Where it runs", value: "In your browser, on your device" },
@@ -684,11 +857,11 @@ export const tools: Tool[] = [
     metaDescription:
       "Trim a video online without uploading it. Pick the start and end, and the video trimmer cuts the clip in your browser. No watermark, no account.",
     shortAnswer:
-      "To trim a video online, pick the file, set the start and end times, and press Trim video. The clip is cut in your browser, so the video is never uploaded.",
+      "To trim a video online, pick the file, set the start and end times, and press Trim video. You can cut the start and end of a video directly in your browser, so nothing is uploaded.",
     howItWorks: [
       "Choose a video from your phone or computer. It stays on your device.",
-      "Play the preview and pause where the clip should begin, then press Set start to player time. Do the same for the end.",
-      "You can also type the times, like 0:05 and 0:20.",
+      "Play the preview and pause where the clip should begin, then press Set start to player time. Do the same for the end to cut video online cleanly.",
+      "You can also type the times, like 0:05 and 0:20, to shorten a video to an exact length.",
       "Press Trim video. When the cut lands within half a second of a clean cutting point, the video trimmer copies the clip with no quality loss. Otherwise it re-encodes the clip for an exact cut.",
       "Download the shorter video as an MP4.",
     ],
@@ -762,7 +935,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Convert MOV to MP4 in your browser. iPhone and QuickTime videos become MP4 files that play everywhere. No upload, no watermark, no account.",
     shortAnswer:
-      "To convert MOV to MP4, pick the MOV file and press Convert to MP4. If the video inside is already H.264, it is copied into an MP4 with no quality loss, which takes a few seconds.",
+      "To convert MOV to MP4, pick the MOV file and press Convert to MP4. This browser MOV converter turns an iPhone video to MP4 or QuickTime to MP4, copying H.264 video with no quality loss in seconds.",
     howItWorks: [
       "To convert MOV to MP4, pick a MOV file, such as an iPhone video or a QuickTime recording.",
       "The tool reads what is inside. MOV and MP4 are both containers, and they can hold the same kind of video.",
@@ -839,7 +1012,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Convert WebM to MP4 in your browser. Screen recordings and downloaded WebM videos become MP4 files that play on any phone. No upload, no account.",
     shortAnswer:
-      "To convert WebM to MP4, pick the WebM file and press Convert to MP4. The video is re-encoded to H.264 and the sound to AAC, which is the combination that plays on iPhones, TVs and in every editor.",
+      "To convert WebM to MP4, pick the WebM file and press Convert to MP4. This WebM converter turns a screen recording to MP4 with H.264 video and AAC sound so you can play WebM on iPhone, TVs and video editors.",
     howItWorks: [
       "To convert WebM to MP4, pick a WebM file, such as a browser screen recording.",
       "The tool decodes the VP8, VP9 or AV1 video inside it.",
@@ -895,20 +1068,20 @@ export const tools: Tool[] = [
     preset: { kind: "mute" },
     input: VIDEO_INPUT,
     actionLabel: "Remove audio",
-    primaryKeyword: "remove audio from video",
+    primaryKeyword: "mute video",
     secondaryKeywords: [
-      "mute video",
+      "remove audio from video",
       "remove sound from video",
       "video without sound",
       "silent video",
     ],
-    title: "Remove audio from video, free and with no upload",
-    h1: "Remove audio from video",
+    title: "Mute video and remove audio, free and no upload",
+    h1: "Mute video: remove audio from video",
     blurb: "Drops the sound track and copies the picture unchanged",
     metaDescription:
       "Remove audio from a video in your browser. The sound track is dropped and the picture is copied with no quality loss. No upload, no watermark.",
     shortAnswer:
-      "To remove audio from a video, pick the file and press Remove audio. The sound track is dropped and the picture is copied unchanged, so there is no quality loss and it takes seconds.",
+      "To mute a video and remove audio from video or remove sound from video files, pick the clip and press Remove audio. The sound track is dropped and the picture is copied unchanged, giving you a video without sound in seconds.",
     howItWorks: [
       "Select a video from your phone or computer.",
       "The tool separates the picture from the sound. They are stored as two tracks in the file.",
@@ -979,9 +1152,9 @@ export const tools: Tool[] = [
     metaDescription:
       "Compress a video for Discord in your browser. Aim for the 20 MB free upload limit, or type a bigger size if you have Nitro. No upload, no account.",
     shortAnswer:
-      "Discord accepts uploads up to 20 MB without Nitro. To compress a video for Discord, pick the file, keep the 20 MB target or type a bigger one if your plan allows it, and press Compress video.",
+      "Discord accepts uploads up to 20 MB without Nitro. To compress video under 20MB for Discord and make video small enough for Discord, keep the 20 MB target or type a bigger one if your plan allows it, then press Compress video.",
     howItWorks: [
-      "Choose the clip you want to share. Your browser reads it on your device.",
+      "Choose the clip you want to shrink video for Discord upload. Your browser reads it on your device.",
       "The target starts at 20 MB, the Discord video size limit for free accounts. Type a larger size if your Nitro plan allows it.",
       "The tool sets a bitrate from that size and the clip length, with a small margin below it.",
       "If the bitrate would be too low for a clean picture, the resolution is lowered first.",
@@ -1050,7 +1223,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Compress a video for WhatsApp in your browser. The 64 MB target fits the video limit on slower connections too. No upload, no account.",
     shortAnswer:
-      "WhatsApp sends a video as media up to 64 MB on a slower connection and up to 100 MB on a faster one. To compress a video for WhatsApp, keep the 64 MB target, which fits on both.",
+      "WhatsApp sends a video as media up to 64 MB on a slower connection and up to 100 MB on a faster one. To compress video to send on WhatsApp and make video smaller for WhatsApp, keep the 64 MB target so you can send large video on WhatsApp over any connection.",
     howItWorks: [
       "Choose the video you want to send. Your browser reads it, and nothing goes to WhatsApp yet.",
       "The 64 MB target is the lower of the two WhatsApp video size limits, so one file works on both connection speeds.",
@@ -1122,7 +1295,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Compress a video for email in your browser. The 18 MB target sits under the attachment limits of Gmail, Outlook, Yahoo and iCloud. No upload.",
     shortAnswer:
-      "Gmail, Outlook.com, Yahoo Mail and iCloud Mail take 20 to 25 MB of attachments in one message. To compress a video for email, keep the 18 MB target, which leaves room for the extra size an attachment gains when it is sent.",
+      "Gmail, Outlook.com, Yahoo Mail and iCloud Mail take 20 to 25 MB of attachments in one message. When your clip is a video too large to email, compress video to attach to email with the 18 MB target so you make video small enough to email after sending overhead.",
     howItWorks: [
       "Choose the video you want to attach. It stays on your device while it is compressed.",
       "The target is 18 MB, which sits under the 20 to 25 MB email video attachment size limits.",
@@ -1195,7 +1368,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Compress a video for Instagram in your browser, down to the 100 MB Stories figure. The number comes from Meta's developer docs. No upload.",
     shortAnswer:
-      "Meta's developer documentation sets 100 MB as the upload size for Instagram Stories and 300 MB for Reels. The Instagram app does not publish its own number, so this page uses the 100 MB Stories figure as the target.",
+      "Meta's developer documentation lists an Instagram video size limit of 100 MB for Stories and 300 MB for Reels. To reduce video size for Instagram Stories keep the 100 MB target, or type 300 MB to compress video for Instagram Reels.",
     howItWorks: [
       "Choose the video you want to post. The file is read on your device.",
       "The target is 100 MB, the Instagram story video size given in Meta's developer documentation.",
@@ -1266,7 +1439,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Compress a video for Telegram in your browser. Most clips already fit the 2 GB limit, so set a smaller target for faster sending. Nothing goes to a server.",
     shortAnswer:
-      "Telegram accepts files up to 2 GB on a free account, and most videos already fit. To compress a video for Telegram, type a smaller target such as 50 MB when you want a faster upload or less mobile data.",
+      "The free Telegram video size limit is 2 GB, so most clips already fit. To compress video for Telegram upload and make video smaller for Telegram, type a smaller target such as 50 MB for faster sends and less mobile data.",
     howItWorks: [
       "To send big video on Telegram, choose the clip. Most clips are already under the 2 GB limit, so the default target is set there.",
       "Type a smaller target, such as 50 MB, if you want a quicker upload or less mobile data.",
@@ -1337,7 +1510,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Compress a video for Slack in your browser. Slack allows files up to 1 GB, and a smaller file is quicker for your team. Nothing goes to a server.",
     shortAnswer:
-      "Slack lets a member or guest add files up to 1 GB, which is rarely the problem. To compress a video for Slack, type a smaller target such as 50 MB so it uploads and plays faster for teammates.",
+      "The Slack video file size limit is 1 GB for members and guests, which rarely blocks an upload. To compress video to share on Slack and reduce video size for Slack, type a smaller target such as 50 MB so teammates can open the clip sooner.",
     howItWorks: [
       "To send video in Slack, choose the video you want to share in the channel. It is read on your device.",
       "The default target is 1000 MB, which matches the Slack limit. Type a smaller size to make the file quicker for teammates to open.",
@@ -1407,7 +1580,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Convert MP4 to MP3 in your browser. The sound track is taken out of the video and encoded as MP3 at the quality you pick. No upload, no account.",
     shortAnswer:
-      "To convert MP4 to MP3, pick the video and press Convert to MP3. The tool takes the sound track out of the video and encodes it as an MP3 at 192 kbps by default, and the picture is dropped.",
+      "To convert video to MP3 with this browser MP4 to MP3 converter, pick the video and press Convert to MP3. You get MP3 from MP4 at 192 kbps by default, while the picture track is dropped.",
     howItWorks: [
       "Pick an MP4, MOV, WebM or other video from your device.",
       "To extract audio from video, the tool finds the sound track inside the file and leaves the picture out.",
@@ -1467,7 +1640,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Convert WAV to MP3 in your browser. Large WAV recordings become small MP3 files at the quality you pick. Nothing is uploaded.",
     shortAnswer:
-      "To convert WAV to MP3, pick the WAV file and press Convert to MP3. The sound is encoded as MP3 at 192 kbps by default, which makes the file far smaller than the WAV.",
+      "To shrink a WAV file and get smaller audio from WAV, use this browser WAV to MP3 converter. Pick the file and press Convert to MP3 to encode it at 192 kbps by default.",
     howItWorks: [
       "Pick a WAV recording from your device. WAV is uncompressed, so these files are often large.",
       "WAV needs no decoder, so the file can be read by every current browser.",
@@ -1528,7 +1701,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Convert M4A to MP3 in your browser. iPhone voice memos and AAC audio are decoded and encoded again as MP3. Nothing is uploaded.",
     shortAnswer:
-      "To convert M4A to MP3, pick the M4A file and press Convert to MP3. The tool decodes the AAC sound inside and encodes it again as an MP3 at 192 kbps by default.",
+      "To convert M4A and AAC audio to MP3, including unprotected Apple Music M4A to MP3 or iPhone voice memos, pick the file and press Convert to MP3. It decodes the AAC track and encodes it at 192 kbps by default.",
     howItWorks: [
       "Pick an M4A file, such as an iPhone voice memo or a song bought from Apple Music.",
       "To convert M4A to MP3, the tool decodes the AAC sound stored inside the file.",
@@ -1586,7 +1759,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Compress an MP3 and reduce its file size in your browser by lowering the bitrate. 96 kbps halves a 192 kbps file. Nothing is uploaded.",
     shortAnswer:
-      "To compress or shrink an MP3, pick the file and press Compress MP3. The tool re-encodes it at 96 kbps by default, and file size follows bitrate, so that is half the size of a 192 kbps MP3.",
+      "To shrink MP3 online and make MP3 smaller, pick the file and press Compress MP3. The tool re-encodes it at 96 kbps by default, which halves the size of a 192 kbps MP3.",
     howItWorks: [
       "Pick an MP3 from your device.",
       "Choose a lower MP3 bitrate. The default is 96 kbps.",
@@ -1659,7 +1832,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Trim audio online in your browser. Set the start and end on a player or type the times. MP3, WAV and M4A stay in their format. No upload.",
     shortAnswer:
-      "To trim audio online, pick the file, set the start and end, and press Trim audio. MP3, WAV and M4A files are cut without re-encoding, so the sound keeps its quality.",
+      "To cut audio online, shorten a song or cut an MP3 file, pick the track, set the start and end, and press Trim audio. MP3, WAV and M4A files are cut without re-encoding, so quality stays intact.",
     howItWorks: [
       "Pick an audio file from your device. MP3, WAV, M4A, AAC, OGG and FLAC all work.",
       "Listen in the player and set the start and end. You can also type times such as 0:05 and 1:30.",
@@ -1727,7 +1900,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Turn a video clip into an animated GIF in your browser. Pick up to 30 seconds, then set the width and frame rate. Nothing is uploaded.",
     shortAnswer:
-      "To convert video to GIF, pick the video, choose up to 30 seconds with the preview player, and press Make GIF. The clip becomes an animated GIF in your browser, with no sound.",
+      "To convert MP4 to GIF or turn a video clip to GIF with this browser GIF maker online, pick up to 30 seconds in the preview player and press Make GIF. The output is an animated GIF with no sound.",
     howItWorks: [
       "Pick a video from your device.",
       "To make a GIF from video, use the preview player to choose the start and end. A GIF can be up to 30 seconds long.",
@@ -1789,7 +1962,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Compress a GIF in your browser with three levels. Shrink the file by reducing colors, width or frames. Nothing is uploaded, no account needed.",
     shortAnswer:
-      "To compress a GIF, pick the file, choose a level, and press Compress GIF. Light reduces the colors to 128, Medium also scales the width to three quarters, and Strong halves the width, keeps every second frame and uses 64 colors.",
+      "To make GIF smaller and optimize GIF online with this browser GIF size reducer, pick the file and choose Light, Medium or Strong. Light uses 128 colors, Medium scales width to three quarters, and Strong halves width, keeps every second frame and uses 64 colors.",
     howItWorks: [
       "Pick a GIF from your device.",
       "Choose a level: Light, Medium or Strong. Medium is the default.",
@@ -1851,7 +2024,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Convert GIF to MP4 in your browser. Every frame is encoded as H.264 video, and the MP4 is usually much smaller than the GIF. No upload.",
     shortAnswer:
-      "To convert GIF to MP4, pick the GIF and press Convert to MP4. Every frame is drawn and encoded as H.264 video with the original timing, and the result is usually far smaller than the GIF.",
+      "To turn an animated GIF to video using this browser GIF to video converter, pick the GIF and press Convert to MP4. Every frame is encoded as H.264 with the original timing, producing a much smaller GIF video.",
     howItWorks: [
       "Choose the GIF file you want to convert. It is read from your device.",
       "The tool draws each frame of the animation in order.",
@@ -1921,7 +2094,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Compress an image to 20KB in your browser for signatures, simple scans and small icons. No upload and no account. The JPG is checked before download.",
     shortAnswer:
-      "Some forms accept signature scans only up to 20KB. Pick the image, keep the 20KB target, and press Compress image to get a small JPG that is checked before you download it.",
+      "Some forms accept a signature image under 20KB or a small image under 20 KB. Pick the picture to reduce image size to 20KB, keep the 20KB target, and press Compress image for a verified JPG.",
     howItWorks: [
       "Pick the signature scan, simple document or icon. The image is read on your device.",
       "This 20kb image compressor starts the target at 20KB. Type a different size if your form asks for another limit.",
@@ -2000,7 +2173,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Compress a photo to 50KB in your browser for form uploads. Type another size if your form asks for one. Nothing is uploaded, and no account is needed.",
     shortAnswer:
-      "Many forms cap the photo at 50KB. Pick the picture, keep the 50KB target, and press Compress image. A large phone photo is resized a lot to fit, so check the preview before you download.",
+      "Many application portals require a form photo under 50KB. To reduce image size to 50KB and save a photo under 50 KB, pick the picture, keep the 50KB target, and press Compress image, then check the preview.",
     howItWorks: [
       "Pick the photo you need to upload. A phone photo works, and so does a scan.",
       "The target is 50KB, set by this 50kb image compressor. Type a different number if the form asks for another size.",
@@ -2079,7 +2252,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Compress an image to 100KB in your browser for document scans, ID photos and profile pictures. The result is checked under 100KB. No upload, no account.",
     shortAnswer:
-      "Many forms and websites set a 100KB limit on scanned documents, ID photos and profile pictures. Pick the file, keep the 100KB target, and press Compress image to get a JPG under that size.",
+      "Many forms and portals require a scan under 100KB or a profile picture under 100KB. Pick the image in this 100KB image compressor, keep the 100KB target, and press Compress image to save a checked JPG.",
     howItWorks: [
       "Pick the scan, ID photo or profile picture. The file stays on your device.",
       "To reduce image size to 100kb, keep the target at 100KB. Type another size if the site sets a different limit.",
@@ -2158,7 +2331,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Compress an image to 200KB in your browser for listings, blog images and email. Photos need less resizing at this size. No upload, no account.",
     shortAnswer:
-      "At 200KB a photo still looks good on a phone or in an email. Pick the image, keep the 200KB target, and press Compress image, which needs far less resizing than the smaller targets.",
+      "To reduce image size to 200KB for a blog image under 200KB or a photo under 200KB for email, pick the picture, keep the 200KB target, and press Compress image. At 200KB, most photos keep good detail with less resizing.",
     howItWorks: [
       "Pick the listing photo, blog image or upload you need to shrink.",
       "The 200kb image compressor starts the target at 200KB. Type another size if your site or email service sets a different limit.",
@@ -2234,7 +2407,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Convert PNG to JPG in your browser at the quality you pick. JPG files of photos are usually much smaller. Nothing is uploaded, and no account is needed.",
     shortAnswer:
-      "To convert PNG to JPG, pick the PNG file, choose a quality, and press Convert to JPG. JPG has no transparency, so any see-through areas become white in the new file.",
+      "To save PNG as JPG and get a smaller image from PNG, use this browser PNG to JPG converter. Pick the PNG, choose a quality, and press Convert to JPG; see-through areas become white.",
     howItWorks: [
       "Pick a PNG image from your phone or computer. It stays on your device.",
       "Choose a quality: High, Balanced or Lower.",
@@ -2296,7 +2469,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Convert JPG to PNG in your browser. The picture is saved as a PNG, which stores every pixel it is given without further loss. Nothing is uploaded.",
     shortAnswer:
-      "To convert JPG to PNG, pick the JPG file and press Convert to PNG. The picture is saved losslessly as a PNG, but detail the JPG already lost does not come back.",
+      "To convert JPEG to PNG and turn a JPEG into PNG with this browser JPG to PNG converter, pick the JPEG photo and press Convert to PNG. The image is saved losslessly as PNG, though detail already lost by JPEG compression stays lost.",
     howItWorks: [
       "Pick a JPG or JPEG photo from your device.",
       "The tool draws the picture onto a canvas in your browser.",
@@ -2366,7 +2539,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Convert WebP to JPG in your browser, so older apps and upload forms accept the picture. Pick the quality. Nothing is uploaded or sent to a server.",
     shortAnswer:
-      "To convert WebP to JPG, pick the WebP file, choose a quality, and press Convert to JPG. JPG is accepted by older apps, editors and upload forms that may refuse WebP, and the file is made in your browser.",
+      "To save WebP as JPG for any WebP image for upload, use this WebP to JPG converter. Pick the WebP file, choose a quality, and press Convert to JPG so older apps and upload forms accept it.",
     howItWorks: [
       "To convert WebP to JPG, pick a WebP image, such as one saved from a website.",
       "Choose a JPG quality. High is the default.",
@@ -2420,9 +2593,8 @@ export const tools: Tool[] = [
     primaryKeyword: "image to webp",
     secondaryKeywords: [
       "convert image to webp",
-      "jpg to webp",
-      "png to webp",
       "webp converter online",
+      "save pictures as webp",
     ],
     title: "Image to WebP converter, free and with no upload",
     h1: "Convert image to WebP",
@@ -2430,7 +2602,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Convert JPG, PNG and other images to WebP in your browser. WebP keeps transparency. Works in Chrome, Edge and Firefox. Nothing is uploaded.",
     shortAnswer:
-      "To convert an image to WebP, pick the file and press Convert to WebP. Transparency is kept, but Safari, iPhone and iPad cannot save WebP from a canvas, so the tool shows a clear message on those browsers instead of a file.",
+      "To convert an image to WebP and save pictures as WebP with this WebP converter online, pick the file and press Convert to WebP. Transparency is kept, though Safari, iPhone and iPad cannot save WebP from a canvas and show a message instead.",
     howItWorks: [
       "To convert image to WebP, pick a JPG, PNG, GIF, BMP or AVIF image from your device.",
       "Choose a WebP quality: High, Balanced or Lower.",
@@ -2496,7 +2668,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Convert SVG to PNG in your browser at 512, 1024, 2048 or 4096 pixels wide. Transparent backgrounds stay transparent. Nothing is uploaded.",
     shortAnswer:
-      "To convert SVG to PNG, pick the SVG file, choose the PNG width, and press Convert to PNG. An SVG is drawn fresh at the width you pick, so the PNG stays sharp, and transparent backgrounds stay transparent.",
+      "To turn an SVG logo to PNG or export a high resolution PNG from SVG, pick the vector file in this SVG to PNG converter, choose a width, and press Convert to PNG. The PNG stays crisp with transparent backgrounds intact.",
     howItWorks: [
       "Pick an SVG logo, icon or drawing from your device.",
       "Choose the PNG width. Pick the size set in the SVG, or 512, 1024, 2048 or 4096 pixels.",
@@ -2563,7 +2735,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Resize an image online in pixels, right in your browser. Type a width and height, or use half or quarter size. Nothing is uploaded and no account is needed.",
     shortAnswer:
-      "To resize an image online, pick the picture, type a width and height in pixels, and press Resize image. The tool redraws it at that size in your browser, and proportions are kept unless you turn that off.",
+      "To change image size, resize photo in pixels, or make image smaller in pixels, pick the file in this browser image resizer, enter a width and height, and press Resize image. Proportions stay locked unless turned off.",
     howItWorks: [
       "Pick an image. The page shows a preview and the original size in pixels.",
       "Type a width or a height. Keep proportions is on by default, so the other side fills in by itself.",
@@ -2619,8 +2791,9 @@ export const tools: Tool[] = [
     preset: { kind: "strip-metadata" },
     input: IMAGE_INPUT,
     actionLabel: "Remove metadata",
-    primaryKeyword: "remove exif data",
+    primaryKeyword: "remove exif",
     secondaryKeywords: [
+      "remove exif data",
       "strip photo metadata",
       "remove gps from photo",
       "delete location from photo",
@@ -2632,7 +2805,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Remove EXIF data from a photo in your browser, including the GPS location, date and camera model. The picture is kept and nothing is uploaded.",
     shortAnswer:
-      "To remove EXIF data from a photo, pick the image and press Remove metadata. For JPG and PNG the metadata is cut out of the file without touching the picture, so the location, date and camera details are gone.",
+      "To remove EXIF data and remove metadata from image files, pick the picture and press Remove metadata. You can remove GPS from photo files and delete location from photo headers without re-encoding JPG or PNG pixels.",
     howItWorks: [
       "Pick a photo from your phone or computer. It stays on your device.",
       "To strip photo metadata, the tool looks for the metadata blocks inside the file, such as EXIF.",
@@ -2707,7 +2880,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Convert an iPhone HEIC photo to a JPG in your browser. Choose the JPG quality and download the file. Your photo is not sent to a server.",
     shortAnswer:
-      "To convert HEIC to JPG, pick the HEIC photo, choose a quality, and press Convert to JPG. The tool decodes the photo in your browser and saves a JPG you can download.",
+      "To convert iPhone photo to JPG and open HEIC photo on Windows, use this browser HEIC to JPG converter. Pick the HEIC file, choose a quality, and press Convert to JPG.",
     howItWorks: [
       "Pick a HEIC or HEIF photo from your iPhone or computer.",
       "Choose a JPG quality: 92 for the largest file, 80 balanced, or 60 for the smallest.",
@@ -2784,7 +2957,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Crop an image online in your browser. Drag the box, pick a shape such as square or 16:9, or type exact pixel values. Your picture stays on your device.",
     shortAnswer:
-      "To crop an image online, pick the picture, drag the box over the part you want, and press Crop image. The pixels inside the box keep their original size, so nothing is scaled.",
+      "To crop photo online, cut out part of image, or crop picture to square, pick the file, drag the box over the area to keep, and press Crop image. Pixels inside the box keep their original scale.",
     howItWorks: [
       "Pick an image. The page shows it with a crop box on top.",
       "Drag the box to move it, or drag a corner to resize it.",
@@ -2861,7 +3034,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Turn one image or several into a PDF, one image per page. Set the page order and choose A4, US Letter or the image's own shape. Made in your browser.",
     shortAnswer:
-      "To make a PDF from images, pick one picture or several, put them in order, and press Make PDF. Each image becomes one page, and the file is built in your browser.",
+      "To convert JPG to PDF, PNG to PDF, or turn multiple photos to PDF, pick one or more images, arrange their order, and press Make PDF. Each image becomes one page built in your browser.",
     howItWorks: [
       "Pick one image or several to combine images into PDF. They appear in a list.",
       "Use Move up and Move down to set the page order, or Remove to drop an image from the list.",
@@ -2939,7 +3112,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Make a favicon.ico, Apple touch icon and web app icons from one square logo. Download them as a ZIP with the HTML tags to paste into your page head.",
     shortAnswer:
-      "To make a favicon, pick a square logo as a PNG, SVG, JPG or WebP file and press Make favicon. The tool builds a ZIP of icon files and a text file with the HTML tags for your page head.",
+      "Use this favicon.ico maker, Apple touch icon generator and website icon generator by picking a square logo and pressing Make favicon. It outputs a ZIP with all icon sizes and the HTML tags for your head.",
     howItWorks: [
       "To make favicon from logo, pick the logo as a PNG, SVG, JPG or WebP file. A square picture works best.",
       "The tool draws each icon size in your browser.",
@@ -3015,7 +3188,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Crop and resize a photo to a UK or Canada online passport size in your browser. Or type a custom size. Check the official page for the rules.",
     shortAnswer:
-      "To resize a passport photo online, pick a preset or Custom size, drag the crop box so the head and shoulders are inside, and press Make passport photo. The tool crops the photo, resizes it to the chosen pixel size, and saves a JPG.",
+      "To crop passport photo dimensions to a UK passport photo online or a Canada passport photo size, pick a preset or Custom size, frame your head and shoulders, and press Make passport photo for a compliant JPG.",
     howItWorks: [
       "Choose a preset for your passport photo size online: UK passport online application or Canada passport online renewal. Or choose Custom size.",
       "Pick your photo. A crop box in the right shape appears on it.",
@@ -3072,8 +3245,9 @@ export const tools: Tool[] = [
     input: IMAGE_INPUT,
     cropPicker: true,
     actionLabel: "Resize for form",
-    primaryKeyword: "resize photo and signature for form",
+    primaryKeyword: "resize photo and signature",
     secondaryKeywords: [
+      "resize photo and signature for form",
       "upsc photo resize",
       "signature image size online",
       "resize signature for online form",
@@ -3085,7 +3259,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Resize a photo and a scanned signature for an online application form, to the pixel size and file size range the form asks for. Done in your browser.",
     shortAnswer:
-      "To resize a photo or signature for an online form, pick a preset or Custom size, drag the crop box over the face or the signature, and press Resize for form. The tool saves a JPG inside the file size range.",
+      "To resize photo and signature for form uploads, including UPSC photo resize, photo size for online application portals, and signature image size online limits, pick a preset or Custom size, crop the area, and save a checked JPG.",
     howItWorks: [
       "Choose a preset: UPSC online application photograph or UPSC online application signature. Or choose Custom size.",
       "Pick the photo and drag the crop box over the face.",
@@ -3135,6 +3309,316 @@ export const tools: Tool[] = [
     ],
   },
   {
+    slug: "compress-image",
+    category: "image",
+    engine: "image",
+    preset: {
+      kind: "target-size",
+      targetBytes: 500 * KB,
+      userCanSetTarget: true,
+    },
+    input: IMAGE_INPUT,
+    actionLabel: "Compress image",
+    primaryKeyword: "compress image",
+    secondaryKeywords: [
+      "image compressor online",
+      "reduce image file size",
+      "shrink photo size",
+      "compress photo to 500kb",
+    ],
+    title: "Compress image online to any KB size, no upload",
+    h1: "Compress image",
+    blurb: "Set any KB target, defaults to 500 KB for web photos",
+    metaDescription:
+      "Compress an image in your browser to 500 KB or any size you type. Quality drops before pixel dimensions are reduced. Nothing is uploaded.",
+    shortAnswer:
+      "To reduce image file size or shrink photo size with this browser image compressor online, pick a picture, keep the 500 KB default to compress photo to 500KB or type your own KB target, and press Compress image.",
+    howItWorks: [
+      "Pick a JPG, PNG, WebP or HEIC photo from your phone or computer.",
+      "Keep the 500 KB default target or type the exact KB cap your site requires.",
+      "The worker tests JPEG quality steps between 92 and 60 to preserve sharpness.",
+      "Only if the photo still exceeds your target at quality 60 does it downscale pixel dimensions and check again.",
+      "Preview the compressed JPG and download it directly from your browser.",
+    ],
+    facts: [
+      {
+        label: "Target size",
+        value: "500 KB by default. Type any KB limit you need",
+      },
+      {
+        label: "Typical use",
+        value: "High-resolution web uploads, portfolio photos and email attachments",
+      },
+      { label: "Output format", value: "JPG" },
+      {
+        label: "Compression order",
+        value: "Tests JPEG quality from 92 down to 60 before scaling width or height",
+      },
+      RUNS_LOCALLY,
+      IMAGE_MAX_SIZE,
+      IMAGE_BROWSERS,
+    ],
+    faqs: [
+      {
+        q: "How do I compress an image without making it blurry?",
+        a: "Start with a target like 500 KB so the tool only adjusts JPEG quality while keeping your original pixel width and height.",
+      },
+      {
+        q: "Can I type a custom KB limit instead of 500 KB?",
+        a: "Yes. Edit the KB box to any target you need, or use the dedicated 20 KB, 50 KB, 100 KB or 200 KB pages.",
+      },
+      {
+        q: "What happens to transparent PNG backgrounds?",
+        a: "Because target-size compression outputs a JPG, any transparent background pixels are filled with solid white.",
+      },
+    ],
+    relatedSlugs: [
+      "compress-image-to-200kb",
+      "compress-image-to-100kb",
+      "resize-image",
+      "image-to-webp",
+    ],
+  },
+  {
+    slug: "heic-to-png",
+    category: "image",
+    engine: "image",
+    preset: { kind: "convert", outputFormat: "png" },
+    input: HEIC_INPUT,
+    actionLabel: "Convert to PNG",
+    primaryKeyword: "heic to png",
+    secondaryKeywords: [
+      "convert heic to png",
+      "iphone photo to png",
+      "lossless heic converter",
+      "heif to png",
+    ],
+    title: "Convert HEIC to PNG lossless, free and no upload",
+    h1: "Convert HEIC to PNG",
+    blurb: "Lossless PNG output from iPhone HEIC and HEIF photos",
+    metaDescription:
+      "Convert HEIC or HEIF photos to lossless PNG in your browser. Keeps full pixel detail without JPEG compression artifacts. Nothing is uploaded.",
+    shortAnswer:
+      "To convert HEIC to PNG or turn an iPhone photo to PNG with this lossless HEIC converter, pick your HEIC or HEIF to PNG source file and press Convert to PNG.",
+    howItWorks: [
+      "Select a HEIC or HEIF picture from your iPhone, iPad or computer.",
+      "Safari opens HEIC natively, while Chrome, Edge and Firefox load an on-device HEIC decoder.",
+      "The picture is rotated upright using its orientation metadata before drawing.",
+      "Press Convert to PNG to save a lossless PNG file with no extra JPEG artifacts.",
+    ],
+    facts: [
+      RUNS_LOCALLY,
+      { label: "Input format", value: "HEIC or HEIF photos" },
+      { label: "Output format", value: "PNG, lossless compression" },
+      {
+        label: "Why PNG instead of JPG",
+        value: "Avoids re-compressing pixels with lossy JPEG blocks when editing later",
+      },
+      IMAGE_MAX_SIZE,
+      IMAGE_BROWSERS,
+    ],
+    faqs: [
+      {
+        q: "Why convert HEIC to PNG instead of JPG?",
+        a: "PNG saves every decoded pixel losslessly, which is helpful if you plan to edit text, graphics or photos further without adding JPEG compression artifacts.",
+      },
+      {
+        q: "Why is the output PNG larger than the original HEIC?",
+        a: "HEIC uses modern lossy compression while PNG stores uncompressed pixel data losslessly, so a PNG copy from a camera photo is larger on disk.",
+      },
+      {
+        q: "Are my iPhone HEIC photos sent to any server?",
+        a: "No. Decoding and PNG encoding run inside a Web Worker on your own device.",
+      },
+    ],
+    relatedSlugs: [
+      "heic-to-jpg",
+      "png-to-jpg",
+      "remove-exif",
+      "resize-image",
+    ],
+  },
+  {
+    slug: "png-to-webp",
+    category: "image",
+    engine: "image",
+    preset: { kind: "convert", outputFormat: "webp" },
+    input: PNG_INPUT,
+    options: [IMAGE_QUALITY],
+    actionLabel: "Convert to WebP",
+    primaryKeyword: "png to webp",
+    secondaryKeywords: [
+      "convert png to webp",
+      "transparent png to webp",
+      "smaller webp from png",
+      "optimize png for web",
+    ],
+    title: "Convert PNG to WebP with transparency, no upload",
+    h1: "Convert PNG to WebP",
+    blurb: "Shrinks PNG screenshots while keeping transparency",
+    metaDescription:
+      "Convert PNG to WebP in your browser while preserving transparent backgrounds. Ideal to shrink screenshots and UI graphics for fast websites.",
+    shortAnswer:
+      "To convert PNG to WebP and optimize PNG for web speed, pick your PNG file, choose a quality level, and press Convert to WebP to get a smaller WebP from PNG that preserves transparent PNG to WebP alpha channels.",
+    howItWorks: [
+      "Choose a PNG screenshot, logo or graphic from your device.",
+      "Pick High (92), Balanced (80) or Lower (60) WebP quality.",
+      "The canvas worker encodes the image as WebP while keeping alpha transparency intact.",
+      "Download the WebP file for faster website page loads.",
+    ],
+    facts: [
+      RUNS_LOCALLY,
+      { label: "Input format", value: "PNG" },
+      { label: "Output format", value: "WebP with alpha transparency" },
+      { label: "Quality choices", value: "92 high, 80 balanced or 60 lower" },
+      {
+        label: "Browser support",
+        value: "Chrome, Edge and Firefox save WebP directly. Safari cannot encode WebP from a canvas",
+      },
+      IMAGE_MAX_SIZE,
+    ],
+    faqs: [
+      {
+        q: "Does converting PNG to WebP preserve transparent backgrounds?",
+        a: "Yes. WebP supports full alpha transparency just like PNG, so logos and cutouts keep their transparent edges.",
+      },
+      {
+        q: "How much smaller is WebP compared to PNG?",
+        a: "Lossy WebP at quality 80 or 92 is often several times smaller than a 24-bit PNG screenshot, helping pages load faster.",
+      },
+      {
+        q: "Why does Safari show a message instead of converting?",
+        a: "Safari does not allow OffscreenCanvas to export WebP images. Use Chrome, Edge or Firefox to save WebP files locally.",
+      },
+    ],
+    relatedSlugs: [
+      "webp-to-png",
+      "jpg-to-webp",
+      "image-to-webp",
+      "png-to-jpg",
+    ],
+  },
+  {
+    slug: "jpg-to-webp",
+    category: "image",
+    engine: "image",
+    preset: { kind: "convert", outputFormat: "webp" },
+    input: JPG_INPUT,
+    options: [IMAGE_QUALITY],
+    actionLabel: "Convert to WebP",
+    primaryKeyword: "jpg to webp",
+    secondaryKeywords: [
+      "convert jpg to webp",
+      "jpeg to webp converter",
+      "reduce photo size with webp",
+      "webp for websites",
+    ],
+    title: "Convert JPG to WebP for faster websites, no upload",
+    h1: "Convert JPG to WebP",
+    blurb: "Smaller web photos from JPEG in Chrome, Edge and Firefox",
+    metaDescription:
+      "Convert JPG or JPEG photos to WebP in your browser. Reduce photo file sizes for faster web pages with no server upload.",
+    shortAnswer:
+      "To convert JPG to WebP and reduce photo size with WebP for websites, pick a JPEG photo in this JPEG to WebP converter, choose a quality setting, and press Convert to WebP.",
+    howItWorks: [
+      "Select a JPG or JPEG photograph from your computer or phone.",
+      "Pick a WebP quality setting: 92 high, 80 balanced or 60 lower.",
+      "Your browser decodes the JPEG at the right orientation and re-encodes it as WebP.",
+      "Save the smaller WebP image to publish on your site.",
+    ],
+    facts: [
+      RUNS_LOCALLY,
+      { label: "Input format", value: "JPG or JPEG" },
+      { label: "Output format", value: "WebP" },
+      { label: "Quality choices", value: "92 high, 80 balanced or 60 lower" },
+      {
+        label: "Browser support",
+        value: "Chrome, Edge and Firefox. Safari cannot export WebP from a canvas",
+      },
+      IMAGE_MAX_SIZE,
+    ],
+    faqs: [
+      {
+        q: "Should I convert JPG photos to WebP for my website?",
+        a: "Yes. Every modern browser can display WebP, and WebP typically stores the same visual quality in fewer bytes than JPEG.",
+      },
+      {
+        q: "Which quality setting works best for web photos?",
+        a: "Quality 80 balanced usually gives a sharp reduction in bytes with very little visible difference on product or blog photos.",
+      },
+      {
+        q: "Can I convert JPG to WebP on an iPhone?",
+        a: "Not on iOS browsers, because WebKit does not support encoding WebP from canvas yet. Use Chrome, Edge or Firefox on desktop or Android.",
+      },
+    ],
+    relatedSlugs: [
+      "png-to-webp",
+      "webp-to-jpg",
+      "image-to-webp",
+      "compress-image",
+    ],
+  },
+  {
+    slug: "webp-to-png",
+    category: "image",
+    engine: "image",
+    preset: { kind: "convert", outputFormat: "png" },
+    input: WEBP_INPUT,
+    actionLabel: "Convert to PNG",
+    primaryKeyword: "webp to png",
+    secondaryKeywords: [
+      "convert webp to png",
+      "webp to transparent png",
+      "save webp as png",
+      "webp to png converter",
+    ],
+    title: "Convert WebP to PNG with transparency, free no upload",
+    h1: "Convert WebP to PNG",
+    blurb: "Keeps transparent backgrounds that JPG turns white",
+    metaDescription:
+      "Convert WebP to PNG in your browser while keeping transparent backgrounds intact. Works on every modern browser with no file upload.",
+    shortAnswer:
+      "To convert WebP to PNG and save WebP as PNG with transparent backgrounds kept intact, open your file in this WebP to PNG converter and press Convert to PNG for a WebP to transparent PNG download.",
+    howItWorks: [
+      "Pick a WebP image saved from the web or a design tool.",
+      "Your browser decodes the WebP pixels, including any transparent alpha channel.",
+      "Press Convert to PNG to encode the decoded image losslessly as PNG.",
+      "Download the PNG for older editors, slides or apps that refuse WebP.",
+    ],
+    facts: [
+      RUNS_LOCALLY,
+      { label: "Input format", value: "WebP" },
+      { label: "Output format", value: "PNG, lossless with transparency" },
+      {
+        label: "Difference from WebP to JPG",
+        value: "WebP to PNG keeps see-through backgrounds instead of filling them white",
+      },
+      { label: "Animation", value: "Animated WebP saves only the first frame" },
+      IMAGE_MAX_SIZE,
+      IMAGE_BROWSERS,
+    ],
+    faqs: [
+      {
+        q: "Does WebP to PNG keep a transparent background?",
+        a: "Yes. Unlike JPG, PNG supports an alpha channel, so transparent areas stay see-through after converting from WebP.",
+      },
+      {
+        q: "Does this WebP to PNG converter work on Safari and iPhone?",
+        a: "Yes. Modern Safari, Chrome, Edge and Firefox can all decode WebP and encode PNG directly in the browser.",
+      },
+      {
+        q: "Why is the PNG file larger than the WebP?",
+        a: "PNG uses lossless compression while many WebP images on websites are lossy, so converting back to PNG preserves pixels without shrinking them further.",
+      },
+    ],
+    relatedSlugs: [
+      "webp-to-jpg",
+      "png-to-webp",
+      "image-to-webp",
+      "png-to-jpg",
+    ],
+  },
+  {
     slug: "merge-pdf",
     category: "pdf",
     engine: "pdf",
@@ -3154,7 +3638,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Merge PDF files in the order you set. Pick up to 50 PDFs and download one file called merged.pdf. Runs in your browser, and nothing is uploaded.",
     shortAnswer:
-      "To merge PDF files, pick two or more PDFs, put them in order, and press Merge PDFs. The pages are joined into one file called merged.pdf, and the work happens in your browser.",
+      "To combine PDF files, join PDF files into one, and combine PDFs in order, pick two or more PDFs, arrange their sequence, and press Merge PDFs to download merged.pdf.",
     howItWorks: [
       "Pick two or more PDFs, up to 50 in all. They appear in a list.",
       "Use Up and Down to set the order, or Remove to drop a file from the list.",
@@ -3227,7 +3711,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Split a PDF into one file per page, or keep only the pages you type, such as 1-3, 5, 8-10. Files are made in your browser and nothing is uploaded.",
     shortAnswer:
-      "To split a PDF, pick the file and choose how to split it. You can save every page as its own PDF, or type the pages to keep and get them back in one new PDF.",
+      "To separate PDF pages, cut PDF into pages, or pull pages out of a PDF, pick the file and choose either one PDF per page in a ZIP or a custom page range in one PDF.",
     howItWorks: [
       "To extract pages from PDF, pick one PDF. It is read in your browser.",
       "Choose How to split: every page as its own PDF, or only the pages you type.",
@@ -3300,7 +3784,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Convert a PDF to JPG, one picture per page, at 72, 150 or 300 DPI. Pick pages, up to 100 at a time. Made in your browser, nothing is uploaded.",
     shortAnswer:
-      "To convert a PDF to JPG, pick the file, choose a resolution, and press Convert to JPG. Each page becomes a JPG picture, drawn in your browser.",
+      "To save PDF as JPEG, turn a PDF page to JPEG, or convert any PDF to picture format, pick the file, choose 72, 150 or 300 DPI, and press Convert to JPG.",
     howItWorks: [
       "Pick a PDF. PDF.js, the PDF reader made by Mozilla, opens it in your browser.",
       "Choose a resolution: 72 DPI for a small file, 150 DPI for sharp on screen, or 300 DPI for printing.",
@@ -3376,7 +3860,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Count words, characters, sentences and paragraphs as you type. The page also estimates reading and speaking time. Nothing you type leaves your browser.",
     shortAnswer:
-      "To count words, type or paste your text into the box. The word, character, sentence and paragraph counts update as you type.",
+      "To count words in text with this word count online tool and reading time calculator, type or paste into the box. Word, character, sentence and paragraph counts update as you type.",
     howItWorks: [
       "Type or paste your text into the box.",
       "This character counter updates the counts with every change, so you can see them move as you write.",
@@ -3446,7 +3930,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Convert text to sentence case, lower case, UPPER CASE, Title Case, camelCase, snake_case or kebab-case. Copy the result with one button.",
     shortAnswer:
-      "To change the case of text, paste it into the box and press the button for the case you need. The result appears in a second box, ready to copy.",
+      "Use this title case converter, camelCase converter and snake case converter by pasting text and clicking the case you need. The result appears immediately for copying.",
     howItWorks: [
       "Paste your text into the box.",
       "Press one of the seven buttons: Sentence case, lower case, UPPER CASE, Title Case, camelCase, snake_case or kebab-case.",
@@ -3512,7 +3996,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Make a QR code from a link or any text. Choose the size and error correction, then download it as PNG or SVG. Codes are static and never expire.",
     shortAnswer:
-      "To make a QR code, type a link or any text and the code appears as you type. Choose a size and an error correction level, then download the code as a PNG or SVG file.",
+      "To make QR code from link or text with this QR code maker, type your input and watch the preview update. Download a free QR code PNG or SVG at 256, 512 or 1024 pixels.",
     howItWorks: [
       "Type or paste a link or any text.",
       "The QR code preview updates with each change.",
@@ -3586,7 +4070,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Generate a random password from 8 to 128 characters. Pick uppercase, lowercase, numbers and symbols, and see its strength in bits. Nothing is saved.",
     shortAnswer:
-      "To make a password, choose a length and the character sets you want, then press Make password. The password is random, and its strength is shown in bits.",
+      "To create a strong random password with this random password maker, pick a length and character sets, then press Make password. Your browser displays password strength in bits.",
     howItWorks: [
       "Choose a length from 8 to 128 characters. The default is 20.",
       "To generate password with symbols, tick the character sets to use: uppercase letters, lowercase letters, numbers and symbols.",
@@ -3656,7 +4140,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Format or minify JSON in your browser. Indent with 2 spaces, 4 spaces or tabs, sort keys A to Z, and see the line and column of any error.",
     shortAnswer:
-      "To format JSON, paste it into the box and press Format JSON. Pick an indent first, or press Minify JSON to remove all spaces and line breaks.",
+      "To format or check syntax with this JSON beautifier and JSON validator, paste your JSON and press Format JSON. You can choose an indent or press Minify JSON to strip whitespace.",
     howItWorks: [
       "Paste your JSON into the box.",
       "Pick an indent of 2 spaces, 4 spaces or tabs, and tick the option to sort keys if you need it.",
@@ -3727,7 +4211,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Encode text to Base64 or decode Base64 back to text in your browser. Accents and emoji work, and an option makes URL-safe Base64.",
     shortAnswer:
-      "To encode text in Base64, paste it and press Encode to Base64. To read Base64 text, press Decode from Base64. Base64 is an encoding, not encryption, so anyone can decode it.",
+      "Use this UTF-8 Base64 converter and Base64 decoder to encode text or decode Base64 text in your browser. Base64 is an encoding rather than encryption, so anyone can decode it.",
     howItWorks: [
       "Type or paste the text into the box.",
       "Press Encode to Base64, or press Decode from Base64.",
@@ -3797,7 +4281,7 @@ export const tools: Tool[] = [
     metaDescription:
       "Work out a percent of a number, what percent one number is of another, or the percentage change between two numbers. Each answer shows its formula.",
     shortAnswer:
-      "Pick the calculator that matches your question and type the numbers. Each answer updates as you type and shows the formula it used.",
+      "Pick the calculator you need for percent of a number, what percent of a whole one value represents, or this percent increase calculator. Every answer updates as you type and shows its formula.",
     howItWorks: [
       "Choose one of the three calculators on the page.",
       "Type your numbers. The answer updates as you type.",
@@ -3866,4 +4350,17 @@ export function getRelatedTools(tool: Tool): Tool[] {
   return tool.relatedSlugs
     .map((slug) => getTool(slug))
     .filter((related): related is Tool => related !== undefined);
+}
+
+export function toolUpdatedAt(tool: Tool): string {
+  if (tool.updatedAt) return tool.updatedAt;
+  if (tool.preset.kind === "target-size" && tool.preset.limitId) {
+    const checked = limits[tool.preset.limitId].checked;
+    return checked > SITE_UPDATED_AT ? checked : SITE_UPDATED_AT;
+  }
+  return SITE_UPDATED_AT;
+}
+
+export function categoryUpdatedAt(category: CategoryInfo): string {
+  return category.updatedAt ?? SITE_UPDATED_AT;
 }

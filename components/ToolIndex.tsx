@@ -2,8 +2,15 @@
 
 import Link from "next/link";
 import { Search } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { type NavCategory, matchTools } from "@/lib/navMatch";
+
+const subscribePopState = (callback: () => void) => {
+  window.addEventListener("popstate", callback);
+  return () => window.removeEventListener("popstate", callback);
+};
+const getSearchQuery = () => new URLSearchParams(window.location.search).get("q") ?? "";
+const getEmptyQuery = () => "";
 
 // The homepage tool list with a search box. The full list is in the
 // server-rendered HTML. Typing only hides rows that do not match.
@@ -23,7 +30,9 @@ export function ToolIndex({
   // Shown beside the headline and search on wide screens, below on phones.
   aside?: ReactNode;
 }) {
-  const [query, setQuery] = useState("");
+  const urlQuery = useSyncExternalStore(subscribePopState, getSearchQuery, getEmptyQuery);
+  const [typed, setTyped] = useState<string | null>(null);
+  const query = typed ?? urlQuery;
   const searchRef = useRef<HTMLInputElement>(null);
   const visible = categories
     .map((category) => ({ ...category, tools: matchTools(category.tools, query) }))
@@ -64,7 +73,7 @@ export function ToolIndex({
                 id="tool-search"
                 type="search"
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => setTyped(event.target.value)}
                 placeholder="Search tools, like discord or heic"
                 autoComplete="off"
                 className="w-full rounded-ctl border border-line bg-surface py-3.5 pr-14 pl-12 text-lg placeholder:text-muted"

@@ -1,6 +1,12 @@
 import { absoluteUrl } from "./seo";
 import { SITE_NAME, SITE_URL } from "./site";
-import { type CategoryInfo, type Tool, getCategory } from "./tools";
+import {
+  type CategoryInfo,
+  type Tool,
+  categoryUpdatedAt,
+  getCategory,
+  toolUpdatedAt,
+} from "./tools";
 
 // Structured data (schema.org JSON-LD) built from the registry.
 
@@ -30,6 +36,7 @@ function breadcrumb(items: { name: string; path: string }[]): Json {
 export function toolJsonLd(tool: Tool): Json {
   const category = getCategory(tool.category);
   const url = absoluteUrl(`/${tool.slug}`);
+  const modified = toolUpdatedAt(tool);
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -42,9 +49,24 @@ export function toolJsonLd(tool: Tool): Json {
         applicationCategory: APP_CATEGORY[tool.category],
         operatingSystem: "Any",
         browserRequirements: "Requires a current web browser with JavaScript",
+        inLanguage: "en",
+        dateModified: modified,
+        screenshot: absoluteUrl(`/${tool.slug}/opengraph-image`),
+        featureList: tool.facts.slice(0, 6).map((fact) => `${fact.label}: ${fact.value}`),
         isAccessibleForFree: true,
         offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
         provider: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
+      },
+      {
+        "@type": "HowTo",
+        "@id": `${url}#howto`,
+        name: tool.h1,
+        description: tool.shortAnswer,
+        step: tool.howItWorks.map((text, index) => ({
+          "@type": "HowToStep",
+          position: index + 1,
+          text,
+        })),
       },
       {
         "@type": "FAQPage",
@@ -66,31 +88,42 @@ export function toolJsonLd(tool: Tool): Json {
 
 export function categoryJsonLd(category: CategoryInfo, list: Tool[]): Json {
   const url = absoluteUrl(`/${category.id}`);
-  return {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "CollectionPage",
-        "@id": `${url}#page`,
-        name: category.h1,
-        url,
-        description: category.metaDescription,
-        mainEntity: {
-          "@type": "ItemList",
-          itemListElement: list.map((tool, index) => ({
-            "@type": "ListItem",
-            position: index + 1,
-            name: tool.h1,
-            url: absoluteUrl(`/${tool.slug}`),
-          })),
-        },
+  const graph: Json[] = [
+    {
+      "@type": "CollectionPage",
+      "@id": `${url}#page`,
+      name: category.h1,
+      url,
+      description: category.metaDescription,
+      inLanguage: "en",
+      dateModified: categoryUpdatedAt(category),
+      mainEntity: {
+        "@type": "ItemList",
+        itemListElement: list.map((tool, index) => ({
+          "@type": "ListItem",
+          position: index + 1,
+          name: tool.h1,
+          url: absoluteUrl(`/${tool.slug}`),
+        })),
       },
-      breadcrumb([
-        { name: "All tools", path: "/" },
-        { name: category.h1, path: `/${category.id}` },
-      ]),
-    ],
-  };
+    },
+    breadcrumb([
+      { name: "All tools", path: "/" },
+      { name: category.h1, path: `/${category.id}` },
+    ]),
+  ];
+  if (category.faqs && category.faqs.length > 0) {
+    graph.push({
+      "@type": "FAQPage",
+      "@id": `${url}#faq`,
+      mainEntity: category.faqs.map((faq) => ({
+        "@type": "Question",
+        name: faq.q,
+        acceptedAnswer: { "@type": "Answer", text: faq.a },
+      })),
+    });
+  }
+  return { "@context": "https://schema.org", "@graph": graph };
 }
 
 export function siteJsonLd(): Json {
@@ -102,7 +135,13 @@ export function siteJsonLd(): Json {
         "@id": `${SITE_URL}/#website`,
         name: SITE_NAME,
         url: SITE_URL,
+        inLanguage: "en",
         description: "Free file tools that run in your browser. Your files never leave your device.",
+        potentialAction: {
+          "@type": "SearchAction",
+          target: `${SITE_URL}/?q={search_term_string}`,
+          "query-input": "required name=search_term_string",
+        },
       },
       {
         "@type": "Organization",
@@ -111,6 +150,41 @@ export function siteJsonLd(): Json {
         url: SITE_URL,
         logo: absoluteUrl("/icon-512.png"),
       },
+    ],
+  };
+}
+
+export function pageJsonLd({
+  type = "WebPage",
+  title,
+  description,
+  path,
+  dateModified,
+}: {
+  type?: "WebPage" | "AboutPage";
+  title: string;
+  description: string;
+  path: string;
+  dateModified?: string;
+}): Json {
+  const url = absoluteUrl(path);
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": type,
+        "@id": `${url}#page`,
+        name: title,
+        url,
+        description,
+        inLanguage: "en",
+        ...(dateModified ? { dateModified } : {}),
+        isPartOf: { "@id": `${SITE_URL}/#website` },
+      },
+      breadcrumb([
+        { name: "All tools", path: "/" },
+        { name: title, path },
+      ]),
     ],
   };
 }

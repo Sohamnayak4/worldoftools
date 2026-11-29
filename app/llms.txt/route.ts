@@ -20,7 +20,9 @@ export function GET() {
     if (list.length === 0) continue;
     lines.push(`## ${category.h1}`, "");
     for (const tool of list) {
-      lines.push(`- [${tool.h1}](${absoluteUrl(`/${tool.slug}`)}): ${tool.metaDescription}`);
+      const sourced = tool.facts.filter((fact) => fact.sourceUrl).map((fact) => `${fact.label}: ${fact.value} (${fact.sourceUrl})`);
+      const extra = sourced.length > 0 ? ` Verified limits: ${sourced.join("; ")}.` : "";
+      lines.push(`- [${tool.h1}](${absoluteUrl(`/${tool.slug}`)}): ${tool.shortAnswer}${extra}`);
     }
     lines.push("");
   }
@@ -29,6 +31,7 @@ export function GET() {
     "",
     `- [About](${absoluteUrl("/about")}): how the tools work and the open source code they use`,
     `- [Privacy](${absoluteUrl("/privacy")}): what runs in the browser, analytics and cookies`,
+    `- [Advertise](${absoluteUrl("/advertise")}): fixed-price 30 and 7 day sponsor slots with live visitor counts`,
     "",
   );
   return new Response(lines.join("\n"), {

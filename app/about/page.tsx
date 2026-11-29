@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/seo";
+import { jsonLdHtml, pageJsonLd } from "@/lib/jsonld";
 import Link from "next/link";
 import { Prose } from "@/components/Prose";
 import { SITE_NAME } from "@/lib/site";
-import { CATEGORIES, tools } from "@/lib/tools";
+import { CATEGORIES, SITE_UPDATED_AT, tools } from "@/lib/tools";
+
+const DESCRIPTION =
+  "worldof.tools is a free set of file tools that run in your browser. Here is how they work, which open source code they use, and how the site is paid for.";
 
 export const metadata: Metadata = pageMeta({
   title: `About ${SITE_NAME}`,
-  description:
-    "worldof.tools is a free set of file tools that run in your browser. Here is how they work, which open source code they use, and how the site is paid for.",
+  description: DESCRIPTION,
   path: "/about",
 });
 
@@ -60,6 +63,18 @@ const CREDITS: { name: string; url: string; license: string; use: string }[] = [
 export default function AboutPage() {
   return (
     <Prose>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={jsonLdHtml(
+          pageJsonLd({
+            type: "AboutPage",
+            title: `About ${SITE_NAME}`,
+            description: DESCRIPTION,
+            path: "/about",
+            dateModified: SITE_UPDATED_AT,
+          }),
+        )}
+      />
       <h1 className="mt-10 text-3xl font-semibold sm:text-4xl">
         About {SITE_NAME}
       </h1>
