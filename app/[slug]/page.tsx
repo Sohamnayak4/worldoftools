@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { AdSlot } from "@/components/AdSlot";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { CategoryPage } from "@/components/CategoryPage";
+import { LimitPage, LimitsIndex } from "@/components/LimitPage";
+import { LIMIT_PAGES, getLimitPage, limitPageFor } from "@/lib/limitPages";
 import { LimitGauge } from "@/components/LimitGauge";
 import { ToolShell } from "@/components/ToolShell";
 import { RecordVisit } from "@/components/RecordVisit";
@@ -25,10 +27,15 @@ import {
 // build time. Any other slug is a 404.
 export const dynamicParams = false;
 
+// The page that lists every platform limit.
+const LIMITS_INDEX = "file-size-limits";
+
 export function generateStaticParams() {
   return [
     ...tools.map((tool) => ({ slug: tool.slug })),
     ...CATEGORIES.map((category) => ({ slug: category.id })),
+    ...LIMIT_PAGES.map((page) => ({ slug: page.slug })),
+    { slug: LIMITS_INDEX },
   ];
 }
 
@@ -44,6 +51,22 @@ export async function generateMetadata({
       path: `/${category.id}`,
     });
   }
+  const limitPage = getLimitPage(slug);
+  if (limitPage) {
+    return pageMeta({
+      title: limitPage.title,
+      description: limitPage.metaDescription,
+      path: `/${limitPage.slug}`,
+    });
+  }
+  if (slug === LIMITS_INDEX) {
+    return pageMeta({
+      title: "File size limits for Discord, WhatsApp, Gmail and more",
+      description:
+        "Upload and attachment size limits for Discord, WhatsApp, Gmail, Outlook, Instagram, X, Telegram and Slack, each from the official page with the date checked.",
+      path: `/${LIMITS_INDEX}`,
+    });
+  }
   const tool = getTool(slug);
   if (!tool) return {};
   return pageMeta({
@@ -57,10 +80,17 @@ export default async function ToolPage({ params }: PageProps<"/[slug]">) {
   const { slug } = await params;
   const category = getCategory(slug);
   if (category) return <CategoryPage category={category} />;
+  const limitPage = getLimitPage(slug);
+  if (limitPage) return <LimitPage page={limitPage} />;
+  if (slug === LIMITS_INDEX) return <LimitsIndex />;
   const tool = getTool(slug);
   if (!tool) notFound();
 
   const related = getRelatedTools(tool);
+  const platformPage =
+    tool.preset.kind === "target-size" && tool.preset.limitId
+      ? limitPageFor(tool.preset.limitId)
+      : undefined;
   const limitBytes =
     tool.preset.kind === "target-size" ? tool.preset.targetBytes : undefined;
 
@@ -140,6 +170,12 @@ export default async function ToolPage({ params }: PageProps<"/[slug]">) {
             </div>
           ))}
         </dl>
+        {platformPage && (
+          <p className="mt-3">
+            All {platformPage.platform} limits:{" "}
+            <Link href={`/${platformPage.slug}`}>{platformPage.h1}</Link>
+          </p>
+        )}
       </section>
 
       <section className="mt-12 border-t border-line pt-8">

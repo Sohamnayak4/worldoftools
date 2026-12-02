@@ -31,6 +31,11 @@ function Brand() {
 const footerLinks = (
   <ul className="space-y-1 text-sm">
     <li>
+      <Link href="/file-size-limits" className="text-muted no-underline hover:text-text">
+        File size limits
+      </Link>
+    </li>
+    <li>
       <Link href="/about" className="text-muted no-underline hover:text-text">
         About
       </Link>

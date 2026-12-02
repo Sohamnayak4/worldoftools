@@ -43,6 +43,8 @@ function outputTile(tool: Tool): StripTile {
       return { title: "Same format out", detail: "Cut without re-encoding when it can" };
     case "mute":
       return { title: "MP4 out", detail: "Picture copied unchanged" };
+    case "rotate":
+      return { title: "MP4 out", detail: "Copied with no quality loss" };
     case "compress-gif":
       return { title: "GIF out", detail: "Same speed, smaller file" };
     case "resize":
@@ -51,6 +53,15 @@ function outputTile(tool: Tool): StripTile {
         ? { title: "JPG out", detail: "At the exact size you chose" }
         : { title: "Same format out", detail: "JPG, PNG and WebP stay as they are" };
     case "pdf":
+      if (preset.operation === "rotate" || preset.operation === "delete") {
+        return { title: "PDF out", detail: "Text stays selectable" };
+      }
+      if (preset.operation === "compress") {
+        return { title: "Smaller PDF out", detail: "Pages saved as pictures" };
+      }
+      if (preset.operation === "to-png") {
+        return { title: "PNG or ZIP out", detail: "One picture per page" };
+      }
       return preset.operation === "merge"
         ? { title: "One PDF out", detail: "Pages copied as they are" }
         : preset.operation === "split"
@@ -71,7 +82,10 @@ export function stripFor(tool: Tool): StripTile[] {
   return [
     {
       title: "Stays on your device",
-      detail: tool.input ? "Your file is never uploaded" : "Nothing you type is sent",
+      detail:
+        tool.input || (tool.preset.kind === "utility" && tool.preset.widget === "image-to-base64")
+          ? "Your file is never uploaded"
+          : "Nothing you type is sent",
     },
     sizeTile(tool),
     outputTile(tool),

@@ -8,6 +8,14 @@ export const WIDGET_NAMES = [
   "json-formatter",
   "base64-encode-decode",
   "percentage-calculator",
+  "csv-to-json",
+  "json-to-csv",
+  "regex-tester",
+  "uuid-generator",
+  "hash-generator",
+  "url-encode-decode",
+  "unix-timestamp-converter",
+  "image-to-base64",
 ] as const;
 
 export type WidgetName = (typeof WIDGET_NAMES)[number];

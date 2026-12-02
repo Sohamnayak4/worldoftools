@@ -1,6 +1,7 @@
 import { absoluteUrl } from "@/lib/seo";
 import { SITE_NAME, SITE_PROMISE } from "@/lib/site";
 import { CATEGORIES, toolsIn } from "@/lib/tools";
+import { LIMIT_PAGES, limitsFor } from "@/lib/limitPages";
 
 // llms.txt: a plain list of every tool for AI assistants, built from the
 // registry. See https://llmstxt.org
@@ -26,6 +27,14 @@ export function GET() {
     }
     lines.push("");
   }
+  lines.push("## File size limits by platform", "");
+  for (const page of LIMIT_PAGES) {
+    const sourced = limitsFor(page)
+      .map((row) => `${row.appliesTo}: ${row.display} (${row.sourceUrl}, checked ${row.checked})`)
+      .join("; ");
+    lines.push(`- [${page.h1}](${absoluteUrl(`/${page.slug}`)}): ${sourced}.`);
+  }
+  lines.push("");
   lines.push(
     "## Optional",
     "",

@@ -453,13 +453,21 @@ export function ToolShell({
           ? { ...current, progress: value, note }
           : current,
       );
-    // PDF.js draws on a page canvas, so PDF to JPG runs on the page.
-    const run =
-      preset.kind === "pdf" && preset.operation === "to-jpg"
+    // PDF.js draws on a page canvas, so these PDF tools run on the page.
+    const onPage =
+      preset.kind === "pdf" &&
+      (preset.operation === "to-jpg" || preset.operation === "to-png" || preset.operation === "compress")
+        ? preset.operation
+        : null;
+    const run = onPage
         ? runOnPage(
             (signal, progress) =>
-              import("@/lib/engines/pdfRender").then(({ pdfToJpg }) =>
-                pdfToJpg(file, settings, signal, progress),
+              import("@/lib/engines/pdfRender").then((render) =>
+                (onPage === "to-png"
+                  ? render.pdfToPng
+                  : onPage === "compress"
+                    ? render.compressPdf
+                    : render.pdfToJpg)(file, settings, signal, progress),
               ),
             onProgress,
           )

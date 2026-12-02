@@ -6,7 +6,7 @@ import { type PhotoSpecId, photoSpecs } from "./photoSpecs";
 // page. Adding a tool means adding one entry to `tools` below. The dynamic
 // route in app/[slug]/page.tsx renders the page from it at build time.
 
-export type Category = "video" | "audio" | "image" | "pdf" | "text" | "utility";
+export type Category = "video" | "audio" | "image" | "pdf" | "text" | "developer" | "utility";
 
 // Engines live in lib/engines/. The video engine also handles audio.
 // "none" is for small tools that need no worker, like the word counter.
@@ -220,23 +220,62 @@ export const CATEGORIES: CategoryInfo[] = [
     ],
   },
   {
+    id: "developer",
+    label: "Developer",
+    h1: "Developer tools",
+    title: "Developer tools: JSON, CSV, regex, hashes and UUIDs",
+    metaDescription:
+      "Format JSON, convert CSV, test regex, make hashes and UUIDs, encode URLs and Base64, and convert Unix time. Everything runs in your browser.",
+    intro:
+      "Small tools for working with data and code: JSON and CSV, regular expressions, hashes, UUIDs, URL and Base64 encoding, and Unix timestamps. What you paste stays in your browser.",
+    updatedAt: "2026-12-02",
+    comparison: {
+      heading: "Developer tools overview",
+      columns: ["Tool", "What it does", "Key detail"],
+      rows: [
+        ["JSON formatter", "Indent, minify or sort keys", "Shows the line and column of errors"],
+        ["CSV to JSON", "Rows become objects", "RFC 4180 quoting, separator detected"],
+        ["JSON to CSV", "Objects become rows", "UTF-8 mark so Excel shows accents"],
+        ["Regex tester", "Live matches and groups", "JavaScript syntax, runaway patterns stopped"],
+        ["Hash generator", "MD5 and SHA of text or files", "Files up to 200 MB"],
+        ["UUID generator", "Version 4 or 7", "Secure random generator"],
+        ["URL encode and decode", "Percent encoding", "Part of a URL or a whole URL"],
+        ["Base64 encode and decode", "Text to Base64 and back", "Standard or URL-safe"],
+        ["Image to Base64", "Data URL, CSS or img tag", "Images up to 10 MB"],
+        ["Unix timestamp converter", "Epoch to date and back", "Seconds or milliseconds detected"],
+      ],
+    },
+    faqs: [
+      {
+        q: "Is the data I paste sent to a server?",
+        a: "No. These tools run in your browser tab. Nothing you paste or choose is uploaded, logged or stored.",
+      },
+      {
+        q: "Do these tools work offline?",
+        a: "Yes, once you have opened them. The site keeps its own pages on your device so tools you have used open without a connection.",
+      },
+      {
+        q: "Which regex syntax does the tester use?",
+        a: "JavaScript, through your browser's own engine.",
+      },
+    ],
+  },
+  {
     id: "utility",
     label: "Utility",
     h1: "Utility tools",
-    title: "Utility tools: QR codes, passwords, JSON and more",
+    title: "Utility tools: QR codes, passwords and percentages",
     metaDescription:
-      "Make QR codes and passwords, format JSON, encode Base64 and work out percentages. Each tool runs in your browser as you type.",
+      "Make QR codes and strong passwords, and work out percentages. Each tool runs in your browser as you type, and nothing is sent anywhere.",
     intro:
-      "Make QR codes and passwords, format JSON, encode and decode Base64, and work out percentages. These tools need no file and give answers as you type.",
-    updatedAt: "2026-11-29",
+      "Make QR codes and passwords, and work out percentages. These tools need no file and give answers as you type.",
+    updatedAt: "2026-12-02",
     comparison: {
       heading: "Utility tools overview",
       columns: ["Tool", "Output formats or options", "Runs in browser"],
       rows: [
         ["QR code generator", "Static PNG (256 to 1024 px) or SVG", "Yes, static codes that never expire"],
         ["Password generator", "8 to 128 chars with entropy in bits", "Uses crypto.getRandomValues"],
-        ["JSON formatter", "2/4 spaces, tabs, minified, sorted keys", "Uses browser JSON parser"],
-        ["Base64 encode and decode", "Standard or URL-safe Base64 (UTF-8)", "Instant encode and decode"],
         ["Percentage calculator", "Percent of, share, percentage change", "Shows formula under every answer"],
       ],
     },
@@ -248,10 +287,6 @@ export const CATEGORIES: CategoryInfo[] = [
       {
         q: "How random are the generated passwords?",
         a: "Passwords are generated with window.crypto.getRandomValues in your browser and are never stored or transmitted.",
-      },
-      {
-        q: "Can the JSON formatter validate syntax errors?",
-        a: "Yes. Invalid JSON shows the browser parser's error message along with the exact line and column number.",
       },
     ],
   },
@@ -280,6 +315,8 @@ export type Preset =
   | { kind: "trim"; media?: "audio" }
   | { kind: "compress-gif" }
   | { kind: "mute" }
+  // Turns the picture a quarter or half turn.
+  | { kind: "rotate" }
   | {
       kind: "resize";
       // Fixed output size for form and passport presets. Empty means free.
@@ -290,7 +327,18 @@ export type Preset =
     }
   // `specs` is set when the output must match an official photo spec.
   | { kind: "crop"; specs?: "passport" | "form" }
-  | { kind: "pdf"; operation: "merge" | "split" | "to-jpg" | "from-images" }
+  | {
+      kind: "pdf";
+      operation:
+        | "merge"
+        | "split"
+        | "to-jpg"
+        | "to-png"
+        | "from-images"
+        | "rotate"
+        | "delete"
+        | "compress";
+    }
   | { kind: "favicon" }
   | { kind: "strip-metadata" }
   // Input-and-output tools with no file upload. `widget` picks the component.
@@ -416,11 +464,12 @@ function specFact(id: PhotoSpecId): Fact {
   };
 }
 
-// Shared by every tool that takes any video file.
+// Shared by every tool that takes any video file. AVI is not listed: the
+// video engine cannot read it and says so if one is picked.
 const VIDEO_INPUT: FileInput = {
   accept: "video/*",
   mimePrefixes: ["video/"],
-  extensions: [".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi"],
+  extensions: [".mp4", ".mov", ".m4v", ".webm", ".mkv"],
   noun: "video",
   article: "a",
   examples: "MP4 or MOV",
@@ -469,6 +518,47 @@ const M4A_INPUT: FileInput = {
   noun: "M4A file",
   article: "an",
   examples: "a .m4a voice memo",
+  ...AUDIO_CAPS,
+};
+
+const MKV_INPUT: FileInput = {
+  accept: "video/x-matroska,.mkv",
+  mimePrefixes: ["video/x-matroska", "video/matroska"],
+  extensions: [".mkv"],
+  noun: "MKV video",
+  article: "an",
+  examples: "a .mkv film or recording",
+  maxBytes: 2000 * MB,
+  maxBytesPhone: 1000 * MB,
+};
+
+const FLAC_INPUT: FileInput = {
+  accept: "audio/flac,audio/x-flac,.flac",
+  mimePrefixes: ["audio/flac", "audio/x-flac"],
+  extensions: [".flac"],
+  noun: "FLAC file",
+  article: "a",
+  examples: "a .flac album track",
+  ...AUDIO_CAPS,
+};
+
+const OGG_INPUT: FileInput = {
+  accept: "audio/ogg,audio/opus,.ogg,.oga,.opus",
+  mimePrefixes: ["audio/ogg", "audio/opus", "application/ogg"],
+  extensions: [".ogg", ".oga", ".opus"],
+  noun: "OGG file",
+  article: "an",
+  examples: "a .ogg or .opus file",
+  ...AUDIO_CAPS,
+};
+
+const AAC_INPUT: FileInput = {
+  accept: "audio/aac,audio/x-aac,.aac",
+  mimePrefixes: ["audio/aac", "audio/x-aac", "audio/aacp"],
+  extensions: [".aac"],
+  noun: "AAC file",
+  article: "an",
+  examples: "a .aac recording",
   ...AUDIO_CAPS,
 };
 
@@ -565,6 +655,16 @@ const BATCH_IMAGES_INPUT: FileInput = {
   multiple: true,
   maxFiles: 50,
   examples: "JPG or PNG photos",
+};
+
+const AVIF_INPUT: FileInput = {
+  accept: "image/avif,.avif",
+  mimePrefixes: ["image/avif"],
+  extensions: [".avif"],
+  noun: "AVIF image",
+  article: "an",
+  examples: "a .avif image saved from a website",
+  ...IMAGE_CAPS,
 };
 
 const PNG_INPUT: FileInput = {
@@ -4293,7 +4393,7 @@ export const tools: Tool[] = [
   },
   {
     slug: "json-formatter",
-    category: "utility",
+    category: "developer",
     engine: "text",
     preset: { kind: "utility", widget: "json-formatter" },
     actionLabel: "Format JSON",
@@ -4364,7 +4464,7 @@ export const tools: Tool[] = [
   },
   {
     slug: "base64-encode-decode",
-    category: "utility",
+    category: "developer",
     engine: "text",
     preset: { kind: "utility", widget: "base64-encode-decode" },
     actionLabel: "Encode",
@@ -4501,6 +4601,1335 @@ export const tools: Tool[] = [
       "json-formatter",
       "favicon-generator",
     ],
+  },
+  {
+    slug: "mkv-to-mp4",
+    category: "video",
+    engine: "video",
+    preset: { kind: "convert", outputFormat: "mp4" },
+    input: MKV_INPUT,
+    actionLabel: "Convert to MP4",
+    primaryKeyword: "mkv to mp4",
+    secondaryKeywords: [
+      "convert mkv to mp4",
+      "mkv to mp4 converter",
+      "play mkv on iphone",
+      "matroska to mp4",
+    ],
+    title: "MKV to MP4 converter, free and in your browser",
+    h1: "Convert MKV to MP4",
+    blurb: "H.264 inside is copied as it is, so nothing is lost",
+    metaDescription:
+      "Convert MKV to MP4 in your browser. H.264 video is copied with no quality loss, other video is re-encoded to H.264. The file is never uploaded.",
+    shortAnswer:
+      "To convert MKV to MP4, pick the file and press Convert to MP4. When the video inside is already H.264 it is copied as it is, so the MP4 looks exactly like the MKV and plays on phones, TVs and editors.",
+    howItWorks: [
+      "Pick an MKV file. Matroska to MP4 is a change of container, the wrapper around the video and sound.",
+      "The tool reads which codecs are inside. H.264 video is copied with no re-encoding.",
+      "Other video, such as VP9 or HEVC, is re-encoded to H.264 by your browser's built-in encoder.",
+      "Sound that is not AAC is converted to AAC, so the MP4 plays everywhere.",
+      "Download the MP4. This mkv to mp4 converter keeps the length and picture size as they were.",
+    ],
+    facts: [
+      RUNS_LOCALLY,
+      { label: "Input format", value: "MKV, also called Matroska" },
+      { label: "Output format", value: "MP4 with H.264 video and AAC sound" },
+      { label: "H.264 video", value: "Copied with no quality loss and no re-encoding" },
+      {
+        label: "Surround sound",
+        value: "MKV files with AC-3, DTS or TrueHD sound cannot be converted here yet",
+      },
+      { label: "Subtitles", value: "Subtitle tracks inside the MKV are left out" },
+      VIDEO_MAX_SIZE,
+      VIDEO_BROWSERS,
+    ],
+    faqs: [
+      {
+        q: "How do I convert MKV to MP4 without losing quality?",
+        a: "If the MKV holds H.264 video, this tool copies it into the MP4 untouched, so nothing is lost. Other video has to be re-encoded, which keeps it close to the original.",
+      },
+      {
+        q: "How can I play MKV on iPhone?",
+        a: "The iPhone does not open MKV files in Photos or Files. Convert MKV to MP4 here, then the video plays in the built-in player.",
+      },
+      {
+        q: "Why did my MKV fail to convert?",
+        a: "Some MKV files carry AC-3 or DTS surround sound, which browsers cannot read. The tool says so instead of making a silent file.",
+      },
+      {
+        q: "Are subtitles kept?",
+        a: "No. Subtitle tracks are left out of the MP4. Only the main video and sound are kept.",
+      },
+    ],
+    relatedSlugs: ["mov-to-mp4", "webm-to-mp4", "compress-video-to-size", "trim-video"],
+    updatedAt: "2026-12-02",
+  },
+  {
+    slug: "compress-video-for-x",
+    category: "video",
+    engine: "video",
+    preset: {
+      kind: "target-size",
+      targetBytes: 512 * MB,
+      userCanSetTarget: true,
+      limitId: "xDm",
+    },
+    input: VIDEO_INPUT,
+    actionLabel: "Compress video",
+    primaryKeyword: "compress video for x",
+    secondaryKeywords: [
+      "compress video for twitter",
+      "twitter video size limit",
+      "send video in x dm",
+      "reduce video size for twitter",
+    ],
+    title: "Compress video for X (Twitter), free in your browser",
+    h1: "Compress video for X",
+    blurb: "512 MB target fits X direct messages",
+    metaDescription:
+      "Compress a video for X, formerly Twitter. The 512 MB default fits direct messages, and you can type a smaller size for faster posts. Nothing is uploaded.",
+    shortAnswer:
+      "X takes videos up to 8 GB in a post but only 512 MB in a direct message on an account without Premium. To compress video for Twitter, keep the 512 MB target here or type a smaller one, and press Compress video.",
+    howItWorks: [
+      "Pick the video. It is read on your device and never sent anywhere.",
+      "Keep the 512 MB target to send video in X DM, or type a smaller size for a quicker post.",
+      "The tool picks a bitrate from the target and the length of the clip.",
+      "If the picture would get blocky, it lowers the resolution first to reduce video size for Twitter cleanly.",
+      "The result is checked against the target and retried lower if needed. Download the MP4.",
+    ],
+    facts: [
+      limitFact("xPost"),
+      limitFact("xDm"),
+      {
+        label: "Twitter video size limit in DMs",
+        value: "Also 2 minutes 20 seconds long at most, so trim longer clips first",
+      },
+      { label: "Target on this page", value: "512 MB by default. You can type any size" },
+      { label: "Output format", value: "MP4 with H.264 video and AAC sound" },
+      RUNS_LOCALLY,
+      VIDEO_MAX_SIZE,
+      VIDEO_BROWSERS,
+    ],
+    faqs: [
+      {
+        q: "What is the X video size limit?",
+        a: "8 GB and 20 minutes in a post on an account without Premium, according to X's developer documentation. Direct messages allow 512 MB and 2 minutes 20 seconds.",
+      },
+      {
+        q: "Why compress a video for X if posts allow 8 GB?",
+        a: "A smaller file uploads faster on a phone connection, and direct messages still stop at 512 MB.",
+      },
+      {
+        q: "How do I send a long video in an X DM?",
+        a: "Trim it to 2 minutes 20 seconds or less, then compress it under 512 MB here.",
+      },
+      {
+        q: "Is my video uploaded while it is compressed?",
+        a: "No. Your browser does the compression on your device. The video only goes to X when you post or send it.",
+      },
+    ],
+    relatedSlugs: ["trim-video", "compress-video-to-size", "compress-video-for-discord", "mov-to-mp4"],
+    updatedAt: "2026-12-02",
+  },
+  {
+    slug: "rotate-video",
+    category: "video",
+    engine: "video",
+    preset: { kind: "rotate" },
+    input: VIDEO_INPUT,
+    options: [
+      {
+        id: "angle",
+        label: "Turn",
+        choices: [
+          { value: "90", label: "90 degrees clockwise" },
+          { value: "270", label: "90 degrees counterclockwise" },
+          { value: "180", label: "180 degrees, upside down" },
+        ],
+        defaultValue: "90",
+      },
+      {
+        id: "method",
+        label: "Method",
+        choices: [
+          { value: "fast", label: "Fast, no quality loss" },
+          { value: "redraw", label: "Redraw every frame, works in every player" },
+        ],
+        defaultValue: "fast",
+        hint: "Fast works in phones, browsers and most players. Pick Redraw if a player still shows it sideways.",
+      },
+    ],
+    actionLabel: "Rotate video",
+    primaryKeyword: "rotate video",
+    secondaryKeywords: [
+      "rotate video 90 degrees",
+      "fix sideways video",
+      "flip video upside down",
+      "turn video vertical",
+    ],
+    title: "Rotate video online, free and with no upload",
+    h1: "Rotate video",
+    blurb: "Turn a sideways clip, with no quality loss",
+    metaDescription:
+      "Rotate a video 90 or 180 degrees in your browser. The fast method copies every frame with no quality loss. Nothing is uploaded and no account is needed.",
+    shortAnswer:
+      "To rotate a video, pick the file, choose 90 degrees clockwise, 90 degrees counterclockwise or 180 degrees, and press Rotate video. The fast method keeps every frame as it is and marks the MP4 to play turned.",
+    howItWorks: [
+      "Pick the video. People use this to fix sideways video recorded with the phone held the other way.",
+      "Choose the turn: rotate video 90 degrees either way, or 180 degrees to flip video upside down.",
+      "The fast method copies the frames and writes the turn into the MP4, so there is no quality loss.",
+      "The Redraw method re-encodes each frame already turned, to turn video vertical in players that ignore the MP4 note.",
+      "Download the MP4 and check it plays the right way up.",
+    ],
+    facts: [
+      RUNS_LOCALLY,
+      { label: "Turns", value: "90 degrees clockwise, 90 degrees counterclockwise or 180 degrees" },
+      {
+        label: "Fast method",
+        value: "Frames are copied and the MP4 tells the player to turn them. No quality loss",
+      },
+      {
+        label: "Redraw method",
+        value: "Every frame is re-encoded already turned, as H.264. Takes longer",
+      },
+      { label: "Output format", value: "MP4" },
+      VIDEO_MAX_SIZE,
+      VIDEO_BROWSERS,
+    ],
+    faqs: [
+      {
+        q: "How do I fix a sideways video?",
+        a: "Pick it here, choose the turn that makes it upright, and press Rotate video. Use 90 degrees clockwise if the top of the picture is on the left.",
+      },
+      {
+        q: "Does rotating a video lose quality?",
+        a: "Not with the fast method. The frames are copied as they are and only a rotation note is added to the MP4.",
+      },
+      {
+        q: "Why does my rotated video still play sideways somewhere?",
+        a: "A few players ignore the rotation note in an MP4. Run it again with Redraw every frame, which bakes the turn into the picture.",
+      },
+      {
+        q: "Can I mirror or flip a video left to right?",
+        a: "Not yet. This tool turns the picture. Turning 180 degrees flips it upside down, which is different from a mirror image.",
+      },
+    ],
+    relatedSlugs: ["trim-video", "mov-to-mp4", "compress-video-to-size", "mute-video"],
+    updatedAt: "2026-12-02",
+  },
+  {
+    slug: "flac-to-mp3",
+    category: "audio",
+    engine: "video",
+    preset: { kind: "convert", outputFormat: "mp3" },
+    input: FLAC_INPUT,
+    options: [mp3Quality("256")],
+    actionLabel: "Convert to MP3",
+    primaryKeyword: "flac to mp3",
+    secondaryKeywords: [
+      "convert flac to mp3",
+      "flac to mp3 converter",
+      "lossless to mp3",
+      "play flac on iphone",
+    ],
+    title: "FLAC to MP3 converter, free and in your browser",
+    h1: "Convert FLAC to MP3",
+    blurb: "Lossless albums become MP3s at 256 kbps by default",
+    metaDescription:
+      "Convert FLAC to MP3 in your browser. Lossless FLAC becomes an MP3 at 256 kbps by default, about a quarter of the size. Nothing is uploaded.",
+    shortAnswer:
+      "To convert FLAC to MP3, pick the FLAC file and press Convert to MP3. It is encoded at 256 kbps by default, which keeps music close to the lossless original at a fraction of the size.",
+    howItWorks: [
+      "Pick a FLAC file. FLAC is lossless, so it is large but keeps every detail of the recording.",
+      "Your browser's own audio decoder reads it. The tool checks first and says so if this browser cannot.",
+      "This flac to mp3 converter encodes the sound with the LAME encoder inside your browser.",
+      "Pick the bitrate. 256 kbps is the default for lossless to MP3, since the source has full detail.",
+      "Download the MP3.",
+    ],
+    facts: [
+      RUNS_LOCALLY,
+      { label: "Input format", value: "FLAC, lossless sound" },
+      { label: "Output format", value: "MP3" },
+      { label: "Quality choices", value: "64 to 320 kbps. The default is 256 kbps" },
+      {
+        label: "Size",
+        value: "CD-quality FLAC is usually around 700 to 1,000 kbps, so a 256 kbps MP3 is roughly a quarter to a third of it",
+      },
+      { label: "Tags", value: "Title, artist and album tags are not copied to the MP3" },
+      VIDEO_MAX_SIZE,
+      AUDIO_BROWSERS,
+    ],
+    faqs: [
+      {
+        q: "How do I convert FLAC to MP3 for free?",
+        a: "Pick the FLAC file on this page and press Convert to MP3. It runs in your browser, with no account and no charge.",
+      },
+      {
+        q: "How can I play FLAC on iPhone?",
+        a: "The Music app does not import FLAC. Converting it to MP3 gives you a file that plays in every app.",
+      },
+      {
+        q: "What bitrate should I pick for FLAC to MP3?",
+        a: "256 kbps keeps music very close to the original. 320 kbps is the highest MP3 allows, and 192 kbps makes smaller files.",
+      },
+      {
+        q: "Why does the tool say my browser cannot read FLAC?",
+        a: "FLAC is read with the browser's own decoder, and not every browser includes one. Try a current version of Chrome or Edge.",
+      },
+    ],
+    relatedSlugs: ["wav-to-mp3", "m4a-to-mp3", "compress-mp3", "ogg-to-mp3"],
+    updatedAt: "2026-12-02",
+  },
+  {
+    slug: "ogg-to-mp3",
+    category: "audio",
+    engine: "video",
+    preset: { kind: "convert", outputFormat: "mp3" },
+    input: OGG_INPUT,
+    options: [mp3Quality("192")],
+    actionLabel: "Convert to MP3",
+    primaryKeyword: "ogg to mp3",
+    secondaryKeywords: [
+      "convert ogg to mp3",
+      "ogg to mp3 converter",
+      "opus to mp3",
+      "whatsapp voice note to mp3",
+    ],
+    title: "OGG to MP3 converter, free and in your browser",
+    h1: "Convert OGG to MP3",
+    blurb: "Vorbis and Opus files, voice notes included",
+    metaDescription:
+      "Convert OGG to MP3 in your browser, for Vorbis music and Opus voice notes. Pick the quality, and the file is never uploaded. No account needed.",
+    shortAnswer:
+      "To convert OGG to MP3, pick the .ogg or .opus file and press Convert to MP3. Both Vorbis and Opus sound work, including voice notes saved from chat apps.",
+    howItWorks: [
+      "Pick an OGG or OPUS file. OGG is a container that usually holds Vorbis or Opus sound.",
+      "The browser's own decoder reads the sound. This ogg to mp3 converter checks it can before starting.",
+      "The sound is encoded to MP3 with the LAME encoder, which runs in your browser.",
+      "Pick the bitrate. 192 kbps is the default, and 64 kbps is plenty for speech.",
+      "Download the MP3.",
+    ],
+    facts: [
+      RUNS_LOCALLY,
+      { label: "Input formats", value: "OGG, OGA and OPUS files with Vorbis or Opus sound" },
+      { label: "Output format", value: "MP3" },
+      { label: "Quality choices", value: "64 to 320 kbps. The default is 192 kbps" },
+      {
+        label: "Voice notes",
+        value: "Saved voice messages are often Opus files. For a WhatsApp voice note to MP3, 64 kbps keeps speech clear",
+      },
+      VIDEO_MAX_SIZE,
+      AUDIO_BROWSERS,
+    ],
+    faqs: [
+      {
+        q: "How do I convert an OGG file to MP3?",
+        a: "Pick the file here and press Convert to MP3. The MP3 downloads to your device, and nothing is uploaded.",
+      },
+      {
+        q: "Can I convert Opus to MP3?",
+        a: "Yes. Pick the .opus file. Opus to MP3 works the same way as Vorbis OGG files.",
+      },
+      {
+        q: "Why will my OGG file not play on my phone?",
+        a: "Some phones and car stereos have no OGG support. MP3 plays on nearly everything, which is why people convert.",
+      },
+    ],
+    relatedSlugs: ["flac-to-mp3", "m4a-to-mp3", "wav-to-mp3", "compress-mp3"],
+    updatedAt: "2026-12-02",
+  },
+  {
+    slug: "aac-to-mp3",
+    category: "audio",
+    engine: "video",
+    preset: { kind: "convert", outputFormat: "mp3" },
+    input: AAC_INPUT,
+    options: [mp3Quality("192")],
+    actionLabel: "Convert to MP3",
+    primaryKeyword: "aac to mp3",
+    secondaryKeywords: [
+      "convert aac to mp3",
+      "aac to mp3 converter",
+      "raw aac file",
+      "adts audio",
+    ],
+    title: "AAC to MP3 converter, free and in your browser",
+    h1: "Convert AAC to MP3",
+    blurb: "Plain .aac files become MP3 at the quality you pick",
+    metaDescription:
+      "Convert an AAC file to MP3 in your browser. Pick the quality, from 64 to 320 kbps. The file stays on your device and no account is needed.",
+    shortAnswer:
+      "To convert AAC to MP3, pick the .aac file and press Convert to MP3. The sound is decoded by your browser and encoded as MP3 at 192 kbps by default.",
+    howItWorks: [
+      "Pick a .aac file. A raw AAC file holds only sound, stored as ADTS audio frames.",
+      "Your browser's own AAC decoder reads it, on your device.",
+      "This aac to mp3 converter encodes the sound with LAME in your browser.",
+      "Pick the bitrate. Matching the original AAC bitrate or a little higher keeps the sound close.",
+      "Download the MP3.",
+    ],
+    facts: [
+      RUNS_LOCALLY,
+      { label: "Input format", value: "AAC in a .aac file, also called ADTS" },
+      { label: "Output format", value: "MP3" },
+      { label: "Quality choices", value: "64 to 320 kbps. The default is 192 kbps" },
+      {
+        label: "M4A files",
+        value: "AAC inside an .m4a file has its own M4A to MP3 tool",
+      },
+      VIDEO_MAX_SIZE,
+      AUDIO_BROWSERS,
+    ],
+    faqs: [
+      {
+        q: "What is a raw AAC file?",
+        a: "A .aac file holds AAC sound on its own, without the MP4 wrapper that .m4a files use. Some recorders and radio downloads save it this way.",
+      },
+      {
+        q: "Will converting AAC to MP3 lower the quality?",
+        a: "A little, since both are lossy. Pick a bitrate at or above the original, such as 192 kbps for a 128 kbps AAC, to keep the loss small.",
+      },
+      {
+        q: "Why convert AAC to MP3 at all?",
+        a: "Some older players, car stereos and editing apps read MP3 but not raw AAC files.",
+      },
+    ],
+    relatedSlugs: ["m4a-to-mp3", "flac-to-mp3", "compress-mp3", "trim-audio"],
+    updatedAt: "2026-12-02",
+  },
+  {
+    slug: "avif-to-jpg",
+    category: "image",
+    engine: "image",
+    preset: { kind: "convert", outputFormat: "jpg" },
+    input: AVIF_INPUT,
+    options: [IMAGE_QUALITY],
+    actionLabel: "Convert to JPG",
+    primaryKeyword: "avif to jpg",
+    secondaryKeywords: [
+      "convert avif to jpg",
+      "avif to jpg converter",
+      "open an avif file",
+      "avif image from a website",
+    ],
+    title: "AVIF to JPG converter, free and in your browser",
+    h1: "Convert AVIF to JPG",
+    blurb: "Saved web images become JPGs any app can open",
+    metaDescription:
+      "Convert AVIF to JPG in your browser. Images saved from websites become JPGs that every app opens. Pick the quality, and nothing is uploaded.",
+    shortAnswer:
+      "To convert AVIF to JPG, pick the .avif file and press Convert to JPG. Your browser decodes the image and saves it as a JPG at quality 92 by default, which every app and upload form accepts.",
+    howItWorks: [
+      "Pick an AVIF image, such as an avif image from a website you saved.",
+      "Your browser decodes it. If this browser cannot open AVIF, the tool says so.",
+      "This avif to jpg converter draws the picture and saves it as a JPG.",
+      "See-through areas become white, since JPG has no transparency.",
+      "Download the JPG.",
+    ],
+    facts: [
+      RUNS_LOCALLY,
+      { label: "Input format", value: "AVIF images" },
+      { label: "Output format", value: "JPG" },
+      { label: "Quality", value: "92 by default. Lower makes a smaller file" },
+      { label: "Transparency", value: "Becomes a white background" },
+      IMAGE_MAX_SIZE,
+      { label: "Browsers", value: "Current versions of Chrome, Edge, Firefox and Safari" },
+    ],
+    faqs: [
+      {
+        q: "How do I open an AVIF file?",
+        a: "Current browsers open AVIF, but many photo apps and upload forms do not. Converting it to JPG gives you a file they all accept.",
+      },
+      {
+        q: "Why do websites save images as AVIF?",
+        a: "AVIF makes smaller files than JPG at the same look, so pages load faster. Right-click saving keeps that format.",
+      },
+      {
+        q: "Is the JPG bigger than the AVIF?",
+        a: "Usually yes, because JPG compresses less tightly. Lower the quality setting for a smaller file.",
+      },
+    ],
+    relatedSlugs: ["webp-to-jpg", "heic-to-jpg", "png-to-jpg", "compress-image"],
+    updatedAt: "2026-12-02",
+  },
+  {
+    slug: "compress-image-to-10kb",
+    category: "image",
+    engine: "image",
+    preset: { kind: "target-size", targetBytes: 10 * KB, userCanSetTarget: true },
+    input: IMAGE_INPUT,
+    actionLabel: "Compress image",
+    primaryKeyword: "compress image to 10kb",
+    secondaryKeywords: [
+      "reduce image size to 10kb",
+      "10kb photo",
+      "image under 10 kb",
+      "tiny thumbnail",
+    ],
+    title: "Compress image to 10KB, free and in your browser",
+    h1: "Compress image to 10KB",
+    blurb: "For the strictest form limits and tiny thumbnails",
+    metaDescription:
+      "Compress an image to 10KB in your browser, for forms with very strict limits and tiny thumbnails. No upload and no account. The size is checked.",
+    shortAnswer:
+      "To reduce image size to 10KB, pick the picture and press Compress image. At 10KB the tool has to shrink the picture in pixels as well as lower its quality, so expect a small but readable image under 10 KB.",
+    howItWorks: [
+      "Pick the photo or scan you need to shrink. Nothing leaves your device.",
+      "The target starts at 10KB. Type another size if the form asks for one.",
+      "Quality is lowered first, down to 60.",
+      "At 10KB that is rarely enough, so the picture is then made smaller in pixels until a 10kb photo fits.",
+      "The JPG is checked to be under the target before you download it.",
+    ],
+    facts: [
+      { label: "Target size", value: "10KB by default. You can type another size" },
+      {
+        label: "Typical result",
+        value: "A small picture, often a few hundred pixels wide, so faces and text stay readable but not sharp",
+      },
+      { label: "Typical use", value: "Forms with very strict limits, and a tiny thumbnail or avatar" },
+      { label: "Output format", value: "JPG" },
+      RUNS_LOCALLY,
+      IMAGE_MAX_SIZE,
+      IMAGE_BROWSERS,
+    ],
+    faqs: [
+      {
+        q: "How do I compress a photo to 10KB?",
+        a: "Pick it here and keep the 10KB target. The tool lowers quality, then size in pixels, and checks the result is under 10KB.",
+      },
+      {
+        q: "Why is my 10KB image so small on screen?",
+        a: "10KB holds very little detail, so the picture has to have fewer pixels. Crop it to just the face or signature first to keep more detail where it matters.",
+      },
+      {
+        q: "My form says between 5KB and 10KB. Will this work?",
+        a: "Usually, since the tool aims just under the target. If the result is below 5KB, type a target of 9KB and run it again.",
+      },
+    ],
+    relatedSlugs: ["compress-image-to-20kb", "crop-image", "resize-photo-and-signature", "compress-image-to-30kb"],
+    updatedAt: "2026-12-02",
+  },
+  {
+    slug: "compress-image-to-30kb",
+    category: "image",
+    engine: "image",
+    preset: { kind: "target-size", targetBytes: 30 * KB, userCanSetTarget: true },
+    input: IMAGE_INPUT,
+    actionLabel: "Compress image",
+    primaryKeyword: "compress image to 30kb",
+    secondaryKeywords: [
+      "reduce photo size to 30kb",
+      "30kb image",
+      "photo under 30 kb",
+      "id photo for online form",
+    ],
+    title: "Compress image to 30KB, free and in your browser",
+    h1: "Compress image to 30KB",
+    blurb: "For ID photos and signatures on application forms",
+    metaDescription:
+      "Compress an image to 30KB in your browser for ID photos and signatures on online forms. Nothing is uploaded, and the size is checked first.",
+    shortAnswer:
+      "To reduce photo size to 30KB, pick the picture, keep the 30KB target, and press Compress image. A passport-style face photo usually fits at 30KB with good detail.",
+    howItWorks: [
+      "Pick the photo, for example an id photo for online form uploads.",
+      "Keep the 30KB target, or type the exact limit your form gives.",
+      "The tool lowers JPEG quality first and keeps the best quality that fits.",
+      "If a 30kb image still cannot be reached, the picture is made smaller in pixels.",
+      "The result is checked to be a photo under 30 KB. Download the JPG.",
+    ],
+    facts: [
+      { label: "Target size", value: "30KB by default. You can type another size" },
+      {
+        label: "Typical result",
+        value: "A head and shoulders photo keeps clear detail at this size",
+      },
+      { label: "Typical use", value: "Photos and signatures on exam, job and visa forms" },
+      { label: "Output format", value: "JPG" },
+      RUNS_LOCALLY,
+      IMAGE_MAX_SIZE,
+      IMAGE_BROWSERS,
+    ],
+    faqs: [
+      {
+        q: "How do I make a photo 30KB?",
+        a: "Pick it here, keep the 30KB target, and press Compress image. The JPG is checked to be under 30KB before you download it.",
+      },
+      {
+        q: "My form wants a photo between 20KB and 30KB. What target should I use?",
+        a: "Keep 30KB. The tool aims just under the target, so the result lands above 20KB in most cases.",
+      },
+      {
+        q: "Should I crop the photo first?",
+        a: "Yes, if the form wants a face photo. Cropping to the head and shoulders leaves more of the 30KB for the face.",
+      },
+    ],
+    relatedSlugs: ["compress-image-to-20kb", "compress-image-to-50kb", "resize-photo-for-passport", "crop-image"],
+    updatedAt: "2026-12-02",
+  },
+  {
+    slug: "compress-image-to-1mb",
+    category: "image",
+    engine: "image",
+    preset: { kind: "target-size", targetBytes: 1 * MB, userCanSetTarget: true },
+    input: IMAGE_INPUT,
+    actionLabel: "Compress image",
+    primaryKeyword: "compress image to 1mb",
+    secondaryKeywords: [
+      "reduce image size to 1mb",
+      "photo under 1mb",
+      "1mb image compressor",
+      "upload limit of 1 mb",
+    ],
+    title: "Compress image to 1MB, free and in your browser",
+    h1: "Compress image to 1MB",
+    blurb: "Full-size phone photos under a 1 MB upload limit",
+    metaDescription:
+      "Compress a photo to 1MB in your browser and keep it full size and sharp. Made for upload forms with a 1 MB limit. Nothing is uploaded here.",
+    shortAnswer:
+      "To reduce image size to 1MB, pick the photo and press Compress image. Most phone photos fit under 1 MB with only a lower JPEG quality, so they keep their full size in pixels.",
+    howItWorks: [
+      "Pick the photo that is too big for an upload limit of 1 MB.",
+      "The target starts at 1MB. Type another size if you need one.",
+      "This 1mb image compressor lowers JPEG quality first, which is usually enough at this size.",
+      "Only if quality 60 is still too big does the picture get fewer pixels.",
+      "The result is checked to be a photo under 1MB. Download the JPG.",
+    ],
+    facts: [
+      { label: "Target size", value: "1MB by default. You can type another size" },
+      {
+        label: "Typical result",
+        value: "Full size in pixels for most phone photos, with a lower JPEG quality",
+      },
+      { label: "Typical use", value: "Upload forms, listings and profiles that cap files at 1 MB" },
+      { label: "Output format", value: "JPG" },
+      RUNS_LOCALLY,
+      IMAGE_MAX_SIZE,
+      IMAGE_BROWSERS,
+    ],
+    faqs: [
+      {
+        q: "How do I compress a photo to under 1MB?",
+        a: "Pick it here and press Compress image. The tool finds the highest JPEG quality that fits under 1MB and checks the size.",
+      },
+      {
+        q: "Will a 1MB photo still look sharp?",
+        a: "Yes, for most photos. 1MB is enough to keep a phone photo at full size with a JPEG quality that looks the same on screen.",
+      },
+      {
+        q: "Can I compress an iPhone HEIC photo to 1MB?",
+        a: "Yes. The tool opens HEIC in browsers that support it and saves a JPG, which upload forms accept more often.",
+      },
+    ],
+    relatedSlugs: ["compress-image", "compress-image-to-200kb", "compress-multiple-images", "heic-to-jpg"],
+    updatedAt: "2026-12-02",
+  },
+  {
+    slug: "pdf-to-png",
+    category: "pdf",
+    engine: "pdf",
+    preset: { kind: "pdf", operation: "to-png" },
+    input: PDF_INPUT,
+    options: [PDF_DPI, PDF_JPG_PAGES],
+    actionLabel: "Convert to PNG",
+    primaryKeyword: "pdf to png",
+    secondaryKeywords: [
+      "convert pdf to png",
+      "pdf to png converter",
+      "pdf page as png",
+      "sharp text in images",
+    ],
+    title: "PDF to PNG converter, free and in your browser",
+    h1: "Convert PDF to PNG",
+    blurb: "Lossless page images with crisp text",
+    metaDescription:
+      "Convert PDF pages to PNG in your browser at 72, 150 or 300 DPI. PNG keeps text and lines crisp. One page or a ZIP of pages, with no upload.",
+    shortAnswer:
+      "To convert PDF to PNG, pick the PDF, choose a resolution, and press Convert to PNG. Each page becomes a lossless PNG, which keeps sharp text in images better than JPG.",
+    howItWorks: [
+      "Pick a PDF. PDF.js, Mozilla's PDF reader, opens it in your browser.",
+      "Choose 72, 150 or 300 DPI. Higher means larger, sharper pictures.",
+      "Leave Pages empty for all of them, or type pages like 1-3, 5 to save one pdf page as PNG or a few.",
+      "Press Convert to PNG. This pdf to png converter draws each page on a white background.",
+      "One page downloads as a PNG. More pages download as one ZIP file.",
+    ],
+    facts: [
+      RUNS_LOCALLY,
+      { label: "Resolution", value: "72, 150 or 300 DPI. The default is 150 DPI" },
+      { label: "Output", value: "One PNG, or a ZIP with names like page-001.png" },
+      {
+        label: "PNG or JPG",
+        value: "PNG is lossless, so text and lines stay crisp. Files are larger than JPG",
+      },
+      { label: "Page limit", value: "Up to 100 pages at a time" },
+      { label: "Background", value: "White. Pages are not see-through" },
+      PDF_MAX_SIZE,
+      PDF_BROWSERS,
+    ],
+    faqs: [
+      {
+        q: "Should I convert PDF to PNG or JPG?",
+        a: "PNG for pages with text, charts or line drawings, since it is lossless. JPG for scanned photos, since its files are smaller.",
+      },
+      {
+        q: "How do I convert one page of a PDF to PNG?",
+        a: "Type the page number in the Pages field, like 4, and press Convert to PNG. You get a single PNG.",
+      },
+      {
+        q: "Which resolution should I choose?",
+        a: "150 DPI is sharp on screens. 300 DPI suits printing. 72 DPI makes the smallest files.",
+      },
+    ],
+    relatedSlugs: ["pdf-to-jpg", "split-pdf", "compress-pdf", "merge-pdf"],
+    updatedAt: "2026-12-02",
+  },
+  {
+    slug: "rotate-pdf",
+    category: "pdf",
+    engine: "pdf",
+    preset: { kind: "pdf", operation: "rotate" },
+    input: PDF_INPUT,
+    options: [
+      {
+        id: "angle",
+        label: "Turn",
+        choices: [
+          { value: "90", label: "90 degrees clockwise" },
+          { value: "270", label: "90 degrees counterclockwise" },
+          { value: "180", label: "180 degrees, upside down" },
+        ],
+        defaultValue: "90",
+      },
+      {
+        id: "pages",
+        label: "Pages",
+        type: "text",
+        defaultValue: "",
+        placeholder: "All pages",
+        hint: "Leave empty to turn every page, or type pages like 2, 5-7.",
+      },
+    ],
+    actionLabel: "Rotate PDF",
+    primaryKeyword: "rotate pdf",
+    secondaryKeywords: [
+      "rotate pdf pages",
+      "turn a pdf sideways",
+      "fix upside down scan",
+      "rotate one page in a pdf",
+    ],
+    title: "Rotate PDF pages online, free and with no upload",
+    h1: "Rotate PDF",
+    blurb: "Turn every page or only the ones you type",
+    metaDescription:
+      "Rotate PDF pages 90 or 180 degrees in your browser. Turn every page or only the ones you type. Text stays selectable, and nothing is uploaded.",
+    shortAnswer:
+      "To rotate PDF pages, pick the PDF, choose the turn, and press Rotate PDF. Leave Pages empty to turn the whole file, or type page numbers to rotate one page in a PDF. Text stays selectable.",
+    howItWorks: [
+      "Pick the PDF with the pages that face the wrong way.",
+      "Choose 90 degrees clockwise, 90 degrees counterclockwise or 180 degrees to fix upside down scan pages.",
+      "Leave Pages empty, or type pages like 2, 5-7 to rotate PDF pages one by one.",
+      "Each page gets a new turn added to the one it already had. Nothing is redrawn.",
+      "Download the PDF.",
+    ],
+    facts: [
+      RUNS_LOCALLY,
+      { label: "Turns", value: "90 degrees either way or 180 degrees" },
+      { label: "Pages", value: "Every page, or only the pages you type" },
+      {
+        label: "Quality",
+        value: "Pages are not redrawn. Text stays selectable and images keep their quality",
+      },
+      { label: "Output", value: "One PDF with the same number of pages" },
+      PDF_MAX_SIZE,
+      PDF_BROWSERS,
+    ],
+    faqs: [
+      {
+        q: "How do I turn a PDF sideways?",
+        a: "Pick it here, choose 90 degrees clockwise or counterclockwise, and press Rotate PDF.",
+      },
+      {
+        q: "Can I rotate only one page?",
+        a: "Yes. Type that page number in the Pages field. The other pages are left as they are.",
+      },
+      {
+        q: "Does rotating change the PDF quality?",
+        a: "No. Only the page's turn setting changes, so text, images and links stay exactly as they were.",
+      },
+    ],
+    relatedSlugs: ["delete-pdf-pages", "split-pdf", "merge-pdf", "compress-pdf"],
+    updatedAt: "2026-12-02",
+  },
+  {
+    slug: "delete-pdf-pages",
+    category: "pdf",
+    engine: "pdf",
+    preset: { kind: "pdf", operation: "delete" },
+    input: PDF_INPUT,
+    options: [
+      {
+        id: "pages",
+        label: "Pages to delete",
+        type: "text",
+        defaultValue: "",
+        placeholder: "2, 5-7",
+        hint: "Use commas between pages and a dash for a run of pages.",
+      },
+    ],
+    actionLabel: "Delete pages",
+    primaryKeyword: "delete pdf pages",
+    secondaryKeywords: [
+      "remove pages from pdf",
+      "delete a page from a pdf",
+      "remove blank pages",
+      "pdf page remover",
+    ],
+    title: "Delete PDF pages online, free and with no upload",
+    h1: "Delete PDF pages",
+    blurb: "Type the pages to drop and keep the rest",
+    metaDescription:
+      "Delete pages from a PDF in your browser. Type the pages to remove, like 2 or 5-7, and keep the rest in order. Text stays selectable. No upload.",
+    shortAnswer:
+      "To remove pages from PDF files, pick the PDF, type the pages to delete, such as 2 or 5-7, and press Delete pages. The pages you keep stay in their order and are not redrawn.",
+    howItWorks: [
+      "Pick the PDF. It opens in your browser.",
+      "Type the pages to delete. To delete a page from a PDF, type just its number.",
+      "Use commas and dashes for more, for example to remove blank pages 3, 8 and 12.",
+      "This pdf page remover keeps every other page in its original order.",
+      "Download the new PDF.",
+    ],
+    facts: [
+      RUNS_LOCALLY,
+      { label: "Page list", value: "Numbers and runs, like 2, 5-7, 12" },
+      { label: "Quality", value: "Kept pages are not redrawn, so text stays selectable" },
+      { label: "Rule", value: "At least one page must be kept" },
+      { label: "Output", value: "One PDF with the remaining pages" },
+      PDF_MAX_SIZE,
+      PDF_BROWSERS,
+    ],
+    faqs: [
+      {
+        q: "How do I delete one page from a PDF?",
+        a: "Pick the PDF, type that page number, and press Delete pages. Download the new file.",
+      },
+      {
+        q: "Can I delete several pages at once?",
+        a: "Yes. Type them with commas and dashes, like 2, 5-7, 12.",
+      },
+      {
+        q: "Is the original PDF changed?",
+        a: "No. You download a new PDF, and the file on your device stays as it was.",
+      },
+    ],
+    relatedSlugs: ["split-pdf", "rotate-pdf", "merge-pdf", "compress-pdf"],
+    updatedAt: "2026-12-02",
+  },
+  {
+    slug: "compress-pdf",
+    category: "pdf",
+    engine: "pdf",
+    preset: { kind: "pdf", operation: "compress" },
+    input: PDF_INPUT,
+    options: [
+      {
+        id: "level",
+        label: "Compression",
+        choices: [
+          { value: "light", label: "Light: 150 DPI, best quality" },
+          { value: "medium", label: "Medium: 110 DPI, balanced" },
+          { value: "strong", label: "Strong: 72 DPI, smallest file" },
+        ],
+        defaultValue: "medium",
+      },
+    ],
+    actionLabel: "Compress PDF",
+    primaryKeyword: "compress pdf",
+    secondaryKeywords: [
+      "reduce pdf size",
+      "make a scanned pdf smaller",
+      "pdf compressor",
+      "shrink pdf for email",
+    ],
+    title: "Compress PDF online, free and with no upload",
+    h1: "Compress PDF",
+    blurb: "Best for scans and photo-heavy PDFs",
+    metaDescription:
+      "Compress a PDF in your browser by saving each page as a smaller picture. Best for scans and photo PDFs. Nothing is uploaded, and the size is checked.",
+    shortAnswer:
+      "To reduce PDF size, pick the file, choose Light, Medium or Strong, and press Compress PDF. Each page is saved as a JPEG picture at a lower resolution, which shrinks scans a lot. Text becomes part of the picture, so it can no longer be selected.",
+    howItWorks: [
+      "Pick the PDF. PDF.js opens it in your browser.",
+      "Choose a level. Medium, at 110 DPI, is the default and works to make a scanned PDF smaller while staying readable.",
+      "This pdf compressor draws every page as a JPEG picture and builds a new PDF with the same page sizes.",
+      "If the result is not smaller, for example a PDF that is mostly text, the tool tells you and keeps nothing.",
+      "Download the smaller PDF, for example to shrink PDF for email.",
+    ],
+    facts: [
+      RUNS_LOCALLY,
+      { label: "Method", value: "Each page is redrawn as a JPEG picture at the chosen resolution" },
+      { label: "Levels", value: "Light 150 DPI, Medium 110 DPI, Strong 72 DPI" },
+      { label: "Best for", value: "Scanned documents and PDFs full of photos" },
+      {
+        label: "Text",
+        value: "Becomes part of the picture, so it can no longer be selected, searched or copied",
+      },
+      { label: "Page limit", value: "Up to 300 pages at a time" },
+      PDF_MAX_SIZE,
+      PDF_BROWSERS,
+    ],
+    faqs: [
+      {
+        q: "How do I make a PDF smaller for email?",
+        a: "Pick it here and press Compress PDF. For scans, Medium usually brings the file well under 25 MB. Then check the size against your email's limit.",
+      },
+      {
+        q: "Why can I not select text after compressing?",
+        a: "Every page is saved as a picture, which is what makes scans much smaller. Keep the original if you need to copy text.",
+      },
+      {
+        q: "Why did my PDF not get smaller?",
+        a: "PDFs that are mostly typed text are already compact. Turning them into pictures would make them bigger, so the tool stops and tells you.",
+      },
+      {
+        q: "Is my PDF uploaded to compress it?",
+        a: "No. The pages are drawn and saved in your browser, so the file stays on your device.",
+      },
+    ],
+    relatedSlugs: ["split-pdf", "pdf-to-jpg", "merge-pdf", "delete-pdf-pages"],
+    updatedAt: "2026-12-02",
+  },
+  {
+    slug: "csv-to-json",
+    category: "developer",
+    engine: "none",
+    preset: { kind: "utility", widget: "csv-to-json" },
+    actionLabel: "Convert to JSON",
+    primaryKeyword: "csv to json",
+    secondaryKeywords: [
+      "convert csv to json",
+      "csv to json converter",
+      "spreadsheet to json",
+      "quoted fields",
+    ],
+    title: "CSV to JSON converter, free and in your browser",
+    h1: "Convert CSV to JSON",
+    blurb: "Headers become keys, with quotes handled correctly",
+    metaDescription:
+      "Convert CSV to JSON in your browser. The header row becomes keys, quoted fields and line breaks are handled, and nothing you paste is uploaded.",
+    shortAnswer:
+      "To convert CSV to JSON, paste the CSV or choose a file and press Convert to JSON. With the first row as the header, each line becomes an object with those keys, and the JSON can be copied or downloaded.",
+    howItWorks: [
+      "Paste CSV or choose a .csv file. Spreadsheet to JSON works by exporting the sheet as CSV first.",
+      "The separator is detected from the first line: comma, semicolon or tab. You can also set it.",
+      "Quoted fields are read the standard way, so commas, quotes and line breaks inside them stay in the value.",
+      "This csv to json converter turns each row into an object keyed by the header. Turn on values to make numbers and true or false real JSON values.",
+      "Copy the JSON or download it as data.json.",
+    ],
+    facts: [
+      TEXT_PRIVACY,
+      { label: "Separators", value: "Comma, semicolon or tab, detected automatically" },
+      {
+        label: "Quoting",
+        value: "Follows RFC 4180: quoted fields may hold separators, line breaks and doubled quotes",
+      },
+      { label: "Header row", value: "Becomes the keys. Turn it off to get an array of arrays" },
+      { label: "Uneven rows", value: "Missing fields become empty text, and the tool lists the rows" },
+      { label: "File size", value: "CSV files up to 20 MB" },
+    ],
+    faqs: [
+      {
+        q: "How do I convert a CSV file to JSON?",
+        a: "Choose the file or paste its text, then press Convert to JSON. Download the result as data.json or copy it.",
+      },
+      {
+        q: "How do I turn an Excel or Google Sheets file into JSON?",
+        a: "Export the sheet as CSV first, from File, Download or Save as. Then convert that CSV here.",
+      },
+      {
+        q: "Why are my numbers in quotes in the JSON?",
+        a: "CSV has no types, so every value is text by default. Tick Turn numbers and true or false into values to get real numbers and booleans.",
+      },
+      {
+        q: "Is my data uploaded?",
+        a: "No. The CSV is read and converted in your browser tab, and nothing is sent anywhere.",
+      },
+    ],
+    relatedSlugs: ["json-to-csv", "json-formatter", "base64-encode-decode", "word-counter"],
+    updatedAt: "2026-12-02",
+  },
+  {
+    slug: "json-to-csv",
+    category: "developer",
+    engine: "none",
+    preset: { kind: "utility", widget: "json-to-csv" },
+    actionLabel: "Convert to CSV",
+    primaryKeyword: "json to csv",
+    secondaryKeywords: [
+      "convert json to csv",
+      "json to csv converter",
+      "open json in excel",
+      "array of objects",
+    ],
+    title: "JSON to CSV converter, free and in your browser",
+    h1: "Convert JSON to CSV",
+    blurb: "An array of objects becomes rows Excel can open",
+    metaDescription:
+      "Convert a JSON array to CSV in your browser. Keys become columns, nested values are kept as JSON text, and the file opens in Excel. No upload.",
+    shortAnswer:
+      "To convert JSON to CSV, paste a JSON array and press Convert to CSV. Every key found in the objects becomes a column, and the CSV downloads with UTF-8 marking so Excel shows accents correctly.",
+    howItWorks: [
+      "Paste a JSON array, usually an array of objects, or choose a .json file.",
+      "This json to csv converter collects every key it finds, in the order first seen, as the columns.",
+      "Nested objects and lists are written as JSON text in their cell. Empty and null values become empty cells.",
+      "Values with separators, quotes or line breaks are quoted the standard way.",
+      "Copy the CSV, or download data.csv to open JSON in Excel or Google Sheets.",
+    ],
+    facts: [
+      TEXT_PRIVACY,
+      { label: "Input", value: "A JSON array of objects, of arrays, or of plain values" },
+      { label: "Columns", value: "Every key found, in the order it first appears" },
+      { label: "Nested values", value: "Written as JSON text inside the cell" },
+      { label: "Separators", value: "Comma, semicolon or tab" },
+      { label: "Excel", value: "The download starts with a UTF-8 mark so accents show correctly" },
+    ],
+    faqs: [
+      {
+        q: "How do I convert JSON to CSV?",
+        a: "Paste the JSON array and press Convert to CSV. Download data.csv or copy the text.",
+      },
+      {
+        q: "How do I open a JSON file in Excel?",
+        a: "Convert it to CSV here, then open data.csv in Excel. Use the semicolon separator if your Excel uses commas for decimals.",
+      },
+      {
+        q: "What happens to nested objects?",
+        a: "They are kept as JSON text in one cell, so no data is lost. Flatten them first if you need separate columns.",
+      },
+      {
+        q: "Why does it say to paste a JSON array?",
+        a: "CSV is a table, so the tool needs a list of rows. Wrap a single object in square brackets to make it a one row array.",
+      },
+    ],
+    relatedSlugs: ["csv-to-json", "json-formatter", "url-encode-decode", "hash-generator"],
+    updatedAt: "2026-12-02",
+  },
+  {
+    slug: "regex-tester",
+    category: "developer",
+    engine: "none",
+    preset: { kind: "utility", widget: "regex-tester" },
+    actionLabel: "Test regex",
+    primaryKeyword: "regex tester",
+    secondaryKeywords: [
+      "test a regular expression online",
+      "javascript regex",
+      "capture groups",
+      "regex replace",
+    ],
+    title: "Regex tester online, free with JavaScript regex",
+    h1: "Regex tester",
+    blurb: "Live matches, groups and replace, JavaScript syntax",
+    metaDescription:
+      "Test a regular expression online with JavaScript regex. See every match highlighted, capture groups, and a replace preview as you type. Nothing is sent.",
+    shortAnswer:
+      "To test a regular expression online, type the pattern, pick flags, and paste your text. Matches are highlighted as you type, with each match's position and capture groups, and an optional replace preview.",
+    howItWorks: [
+      "Type a pattern. This regex tester uses JavaScript regex, the same engine as your browser.",
+      "Pick flags: all matches, ignore case, multiline, dot matches new line, Unicode or sticky.",
+      "Paste the test text. Matches are highlighted and listed with their position.",
+      "Capture groups, numbered and named, show under each match.",
+      "Type a replacement to preview regex replace, using $1 or $<name> for groups.",
+    ],
+    facts: [
+      TEXT_PRIVACY,
+      { label: "Syntax", value: "JavaScript regular expressions, as in your browser" },
+      { label: "Flags", value: "g, i, m, s, u and y" },
+      { label: "Match list", value: "Up to 1,000 matches counted, the first 50 listed with groups" },
+      {
+        label: "Safety",
+        value: "Each test runs in a worker and is stopped after 1.5 seconds, so a runaway pattern cannot freeze the page",
+      },
+      { label: "Text limit", value: "200,000 characters" },
+    ],
+    faqs: [
+      {
+        q: "Which regex flavor does this tester use?",
+        a: "JavaScript, through your browser's own engine. Most simple patterns behave the same in Python, PHP and Java, but lookbehind and named groups can differ.",
+      },
+      {
+        q: "How do I see capture groups?",
+        a: "Wrap part of the pattern in parentheses. Each match lists its groups underneath, and named groups like (?<year>\\d{4}) show their names.",
+      },
+      {
+        q: "Why does my pattern only find one match?",
+        a: "Without the g flag, JavaScript stops at the first match. Tick All matches.",
+      },
+      {
+        q: "What does 'took too long' mean?",
+        a: "The pattern backtracks too much on this text, which can freeze a page. Make repeated parts more specific, for example [^,]* instead of .*.",
+      },
+    ],
+    relatedSlugs: ["json-formatter", "url-encode-decode", "case-converter", "word-counter"],
+    updatedAt: "2026-12-02",
+  },
+  {
+    slug: "uuid-generator",
+    category: "developer",
+    engine: "none",
+    preset: { kind: "utility", widget: "uuid-generator" },
+    actionLabel: "Generate UUIDs",
+    primaryKeyword: "uuid generator",
+    secondaryKeywords: [
+      "generate uuid",
+      "uuid v4",
+      "uuid v7",
+      "guid generator",
+    ],
+    title: "UUID generator: version 4 and 7, free in your browser",
+    h1: "UUID generator",
+    blurb: "Random v4 or time-sorted v7, up to 100 at once",
+    metaDescription:
+      "Generate UUID v4 or UUID v7 in your browser, up to 100 at once, with upper case and no-dash options. Made with the browser's secure random generator.",
+    shortAnswer:
+      "To generate UUIDs, pick version 4 for fully random IDs or version 7 for IDs that sort by time, choose how many, and press Generate UUIDs. They come from your browser's secure random generator.",
+    howItWorks: [
+      "Pick UUID v4, which is random, or UUID v7, which starts with the time so new IDs sort last.",
+      "Choose how many, from 1 to 100.",
+      "Tick upper case or no dashes if your system needs that format. A GUID generator in Windows uses the same format.",
+      "Press Generate UUIDs. The random part comes from crypto.getRandomValues.",
+      "Copy all of them at once.",
+    ],
+    facts: [
+      TEXT_PRIVACY,
+      { label: "Versions", value: "Version 4, random, and version 7, sorted by time, from RFC 9562" },
+      { label: "Randomness", value: "The browser's secure random generator, crypto.getRandomValues" },
+      { label: "Format", value: "36 characters with dashes, or 32 without. Lower or upper case" },
+      { label: "Batch", value: "1, 5, 10, 50 or 100 at a time" },
+    ],
+    faqs: [
+      {
+        q: "Should I use UUID v4 or v7?",
+        a: "Use v7 for database keys, since IDs made later sort later and keep indexes tidy. Use v4 when the ID should reveal nothing, not even the time.",
+      },
+      {
+        q: "Is a GUID the same as a UUID?",
+        a: "Yes. GUID is Microsoft's name for the same 128-bit format.",
+      },
+      {
+        q: "Can two generated UUIDs be the same?",
+        a: "In practice no. A v4 UUID has 122 random bits, so a repeat is far less likely than a hardware fault.",
+      },
+    ],
+    relatedSlugs: ["hash-generator", "password-generator", "base64-encode-decode", "unix-timestamp-converter"],
+    updatedAt: "2026-12-02",
+  },
+  {
+    slug: "hash-generator",
+    category: "developer",
+    engine: "none",
+    preset: { kind: "utility", widget: "hash-generator" },
+    actionLabel: "Make hashes",
+    primaryKeyword: "hash generator",
+    secondaryKeywords: [
+      "sha256 hash",
+      "md5 hash",
+      "file checksum",
+      "sha512",
+    ],
+    title: "Hash generator: MD5, SHA-1, SHA-256 and SHA-512",
+    h1: "Hash generator",
+    blurb: "MD5 and SHA hashes of text or a file",
+    metaDescription:
+      "Make MD5, SHA-1, SHA-256, SHA-384 and SHA-512 hashes of text or a file in your browser. Check a download's file checksum. Nothing is uploaded.",
+    shortAnswer:
+      "To make a hash, type text or choose a file. This hash generator shows the MD5, SHA-1, SHA-256, SHA-384 and SHA-512 at once, so you can compare a file checksum with the one a download page gives.",
+    howItWorks: [
+      "Type or paste text, or choose a file of up to 200 MB.",
+      "Text is read as UTF-8 bytes, the way most systems hash it.",
+      "Each SHA256 hash and the other SHA versions are made by the browser's Web Crypto.",
+      "The MD5 hash is computed by the page itself, since browsers do not include MD5.",
+      "Copy any hash, or compare it with the checksum on a download page. SHA512 is the longest, at 128 hex characters.",
+    ],
+    facts: [
+      TEXT_PRIVACY,
+      { label: "Algorithms", value: "MD5, SHA-1, SHA-256, SHA-384 and SHA-512" },
+      { label: "Input", value: "Text as UTF-8, or a file up to 200 MB" },
+      { label: "Output", value: "Lower case hexadecimal" },
+      {
+        label: "Security note",
+        value: "MD5 and SHA-1 are fine for checking downloads but not for passwords or signatures",
+      },
+    ],
+    faqs: [
+      {
+        q: "How do I check a file's SHA-256 checksum?",
+        a: "Choose the file here and compare the SHA-256 line with the value on the download page. If any character differs, the file is not the same.",
+      },
+      {
+        q: "Is MD5 still safe to use?",
+        a: "For spotting a damaged download, yes. For passwords or anything an attacker could forge, no. Use SHA-256 or a password hashing function.",
+      },
+      {
+        q: "Why is my hash different from another tool's?",
+        a: "Usually a hidden difference in the text, such as a trailing space or line break, or a different text encoding. This tool uses UTF-8.",
+      },
+      {
+        q: "Is my file uploaded to be hashed?",
+        a: "No. The file is read and hashed in your browser.",
+      },
+    ],
+    relatedSlugs: ["uuid-generator", "password-generator", "base64-encode-decode", "image-to-base64"],
+    updatedAt: "2026-12-02",
+  },
+  {
+    slug: "url-encode-decode",
+    category: "developer",
+    engine: "none",
+    preset: { kind: "utility", widget: "url-encode-decode" },
+    actionLabel: "Encode",
+    primaryKeyword: "url encode",
+    secondaryKeywords: [
+      "url decode",
+      "percent encoding",
+      "encodeuricomponent",
+      "query string",
+    ],
+    title: "URL encode and decode online, free in your browser",
+    h1: "URL encode and decode",
+    blurb: "Percent-encode a link part or decode one back",
+    metaDescription:
+      "URL encode or decode text in your browser. Encode a query string value or a whole URL with percent encoding, or decode it back. Nothing is sent.",
+    shortAnswer:
+      "To URL encode text, paste it and press Encode. Spaces, accents and symbols become percent encoding like %20, so the text is safe in a link. Press Decode to turn it back. URL decode also turns + into spaces when the box is ticked.",
+    howItWorks: [
+      "Paste the text or link.",
+      "Choose what you are encoding: a part of a URL, such as one value in a query string, or a whole URL.",
+      "Press Encode. A part uses encodeURIComponent, which also encodes / ? & and =.",
+      "A whole URL uses encodeURI, which keeps the characters that give a link its structure.",
+      "Press Decode to reverse it. A % not followed by two hex digits is reported.",
+    ],
+    facts: [
+      TEXT_PRIVACY,
+      { label: "Part of a URL", value: "encodeURIComponent: everything except letters, digits and - _ . ! ~ * ' ( )" },
+      { label: "Whole URL", value: "encodeURI: keeps / ? & = # : and other link characters" },
+      { label: "Text encoding", value: "UTF-8, so é becomes %C3%A9" },
+      { label: "Plus signs", value: "Read as spaces when decoding, if the box is ticked" },
+    ],
+    faqs: [
+      {
+        q: "What is URL encoding?",
+        a: "Replacing characters that are not allowed in a link with a % and two hex digits. A space becomes %20, for example.",
+      },
+      {
+        q: "Should I encode the whole URL or just a part?",
+        a: "Usually a part. Encode each value you put in a query string, so a & or = in it does not break the link.",
+      },
+      {
+        q: "Why do some links use + for spaces?",
+        a: "HTML forms send spaces as +. Tick the box to read + as a space when decoding such links.",
+      },
+    ],
+    relatedSlugs: ["base64-encode-decode", "json-formatter", "regex-tester", "qr-code-generator"],
+    updatedAt: "2026-12-02",
+  },
+  {
+    slug: "unix-timestamp-converter",
+    category: "developer",
+    engine: "none",
+    preset: { kind: "utility", widget: "unix-timestamp-converter" },
+    actionLabel: "Convert timestamp",
+    primaryKeyword: "unix timestamp converter",
+    secondaryKeywords: [
+      "epoch converter",
+      "timestamp to date",
+      "date to timestamp",
+      "milliseconds",
+    ],
+    title: "Unix timestamp converter: epoch to date and back",
+    h1: "Unix timestamp converter",
+    blurb: "Epoch seconds or milliseconds to a date and back",
+    metaDescription:
+      "Convert a Unix timestamp to a date in UTC and your time zone, or a date to a timestamp. Seconds and milliseconds are detected for you. Free and private.",
+    shortAnswer:
+      "To convert a Unix timestamp to a date, paste the number. The tool reads it as seconds or milliseconds and shows the date in UTC, in your time zone and as ISO 8601. It also turns a date and time into a timestamp.",
+    howItWorks: [
+      "The current Unix time is shown at the top and updates every second.",
+      "For timestamp to date, paste a number. Values of 100 billion or more are read as milliseconds.",
+      "This epoch converter shows UTC, your local time, ISO 8601 and how long ago or from now it is.",
+      "For date to timestamp, pick a date and time and say if it is in your time zone or UTC.",
+      "Copy the seconds or milliseconds.",
+    ],
+    facts: [
+      TEXT_PRIVACY,
+      { label: "Unix time", value: "Seconds since 1 January 1970 at 00:00 UTC, without leap seconds" },
+      { label: "Units", value: "Seconds or milliseconds, detected from the size of the number" },
+      { label: "Outputs", value: "UTC, your time zone, ISO 8601 and relative time" },
+      { label: "Time zone", value: "Read from your browser's settings" },
+    ],
+    faqs: [
+      {
+        q: "What is a Unix timestamp?",
+        a: "The number of seconds since 1 January 1970 at midnight UTC. It is the same number everywhere, whatever the time zone.",
+      },
+      {
+        q: "Is my timestamp in seconds or milliseconds?",
+        a: "Today a timestamp in seconds has 10 digits and one in milliseconds has 13. The tool detects which one you pasted.",
+      },
+      {
+        q: "What happens in 2038?",
+        a: "Systems that store Unix time in a signed 32-bit number overflow on 19 January 2038. Browsers and modern systems use larger numbers, so they are not affected.",
+      },
+    ],
+    relatedSlugs: ["uuid-generator", "json-formatter", "regex-tester", "percentage-calculator"],
+    updatedAt: "2026-12-02",
+  },
+  {
+    slug: "image-to-base64",
+    category: "developer",
+    engine: "none",
+    preset: { kind: "utility", widget: "image-to-base64" },
+    actionLabel: "Convert image",
+    primaryKeyword: "image to base64",
+    secondaryKeywords: [
+      "convert image to base64",
+      "data url",
+      "base64 image for css",
+      "embed image in html",
+    ],
+    title: "Image to Base64 converter, free and in your browser",
+    h1: "Convert image to Base64",
+    blurb: "Data URL, plain Base64, CSS or an img tag",
+    metaDescription:
+      "Convert an image to Base64 in your browser. Copy it as a data URL, plain Base64, a CSS background or an HTML img tag. The image is never uploaded.",
+    shortAnswer:
+      "To convert image to Base64, drop or choose the picture. The tool shows it as a data URL ready to paste, or as plain Base64, a CSS background rule or an HTML img tag.",
+    howItWorks: [
+      "Drop, paste or choose a PNG, JPG, WebP, GIF or SVG of up to 10 MB.",
+      "The browser reads the file and encodes it as a data URL, the image written as text.",
+      "Pick how to copy it: the data URL, plain Base64, a base64 image for CSS, or a tag to embed image in HTML.",
+      "Copy the text and paste it into your code.",
+    ],
+    facts: [
+      { label: "Where it runs", value: "In your browser. The image is never uploaded" },
+      { label: "Formats", value: "PNG, JPG, WebP, GIF, SVG and other image types" },
+      { label: "Size", value: "Base64 text is about a third larger than the image itself" },
+      { label: "Max image size", value: "10 MB" },
+      { label: "Copy formats", value: "Data URL, plain Base64, CSS background-image or an HTML img tag" },
+    ],
+    faqs: [
+      {
+        q: "When should I embed an image as Base64?",
+        a: "For small icons and images in emails, CSS or a single HTML file, where one fewer download helps. Large photos are better as normal files, since Base64 makes them a third bigger.",
+      },
+      {
+        q: "What is a data URL?",
+        a: "A link that holds the file itself, starting with data:image/png;base64, followed by the encoded image. Browsers show it like any image link.",
+      },
+      {
+        q: "How do I turn Base64 back into an image?",
+        a: "Paste the full data URL into a browser's address bar and save the image that opens.",
+      },
+    ],
+    relatedSlugs: ["base64-encode-decode", "favicon-generator", "compress-image", "hash-generator"],
+    updatedAt: "2026-12-02",
   },
 ];
 

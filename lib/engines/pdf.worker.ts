@@ -128,6 +128,76 @@ async function split(file: File, mode: string, pageText: string) {
   });
 }
 
+// Pages to act on: every page when the field is empty, else the typed list.
+function pickPages(text: string, count: number): number[] {
+  if (text.trim() === "") return Array.from({ length: count }, (_, index) => index + 1);
+  const list = parsePageList(text, count);
+  if (!list.ok) throw new Stop(list.message, "Fix the pages field and try again.");
+  return [...new Set(list.pages)];
+}
+
+async function savePdf(document: { save: () => Promise<Uint8Array> }) {
+  post({ type: "progress", value: 0.9, note: "Writing the PDF" });
+  return new Blob([new Uint8Array(await document.save())], { type: "application/pdf" });
+}
+
+// Turns pages by adding to the turn each page already has. The page content
+// is not redrawn, so text stays selectable.
+async function rotate(file: File, angleText: string, pageText: string) {
+  const { degrees } = await import("@cantoo/pdf-lib");
+  post({ type: "progress", value: 0.05, note: "Reading the PDF" });
+  const document = await load(file);
+  const count = document.getPageCount();
+  const pages = pickPages(pageText, count);
+  const angle = Number(angleText);
+  for (const number of pages) {
+    const page = document.getPage(number - 1);
+    const current = page.getRotation().angle;
+    page.setRotation(degrees((((current + angle) % 360) + 360) % 360));
+  }
+  const turn =
+    angle === 90 ? "90 degrees clockwise" : angle === 180 ? "180 degrees" : "90 degrees counterclockwise";
+  post({
+    type: "done",
+    blob: await savePdf(document),
+    fileName: `${baseName(file)}-rotated.pdf`,
+    details: [
+      pages.length === count
+        ? `All ${count} pages turned ${turn}.`
+        : `${pages.length} of ${count} pages turned ${turn}.`,
+      "Pages were not redrawn, so text stays selectable.",
+    ],
+  });
+}
+
+// Removes the typed pages and keeps the rest in their order.
+async function deletePages(file: File, pageText: string) {
+  post({ type: "progress", value: 0.05, note: "Reading the PDF" });
+  const document = await load(file);
+  const count = document.getPageCount();
+  if (pageText.trim() === "") {
+    throw new Stop("Type the pages to delete first.", "For example 2 or 3-5, 8.");
+  }
+  const remove = pickPages(pageText, count);
+  if (remove.length >= count) {
+    throw new Stop(
+      "That would delete every page.",
+      "A PDF needs at least one page. Leave out at least one page number.",
+    );
+  }
+  // From the last page back, so earlier numbers stay right.
+  for (const number of [...remove].sort((a, b) => b - a)) document.removePage(number - 1);
+  post({
+    type: "done",
+    blob: await savePdf(document),
+    fileName: `${baseName(file)}-edited.pdf`,
+    details: [
+      `${remove.length} ${remove.length === 1 ? "page" : "pages"} deleted. ${count - remove.length} of ${count} pages kept.`,
+      "The pages you kept were not redrawn, so text stays selectable.",
+    ],
+  });
+}
+
 async function run(file: File, files: File[], job: EngineJob) {
   const { preset, settings } = job;
   if (preset.kind !== "pdf") {
@@ -137,6 +207,10 @@ async function run(file: File, files: File[], job: EngineJob) {
   if (preset.operation === "split") {
     return split(file, settings.mode ?? "each", settings.pages ?? "");
   }
+  if (preset.operation === "rotate") {
+    return rotate(file, settings.angle ?? "90", settings.pages ?? "");
+  }
+  if (preset.operation === "delete") return deletePages(file, settings.pages ?? "");
   throw new Error(`The PDF engine cannot do ${preset.operation}.`);
 }
 

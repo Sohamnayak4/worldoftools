@@ -18,6 +18,7 @@ const APP_CATEGORY: Record<Tool["category"], string> = {
   image: "MultimediaApplication",
   pdf: "UtilitiesApplication",
   text: "UtilitiesApplication",
+  developer: "DeveloperApplication",
   utility: "UtilitiesApplication",
 };
 
@@ -193,4 +194,45 @@ export function pageJsonLd({
 // can never close the tag early.
 export function jsonLdHtml(data: Json): { __html: string } {
   return { __html: JSON.stringify(data).replace(/</g, "\\u003c") };
+}
+
+// A platform limit page: the page, its questions, and where it sits.
+export function limitPageJsonLd(page: {
+  slug: string;
+  title: string;
+  metaDescription: string;
+  updatedAt: string;
+  faqs: { q: string; a: string }[];
+}): Json {
+  const path = `/${page.slug}`;
+  const url = absoluteUrl(path);
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": `${url}#page`,
+        name: page.title,
+        url,
+        description: page.metaDescription,
+        inLanguage: "en",
+        dateModified: page.updatedAt,
+        isPartOf: { "@id": `${SITE_URL}/#website` },
+      },
+      {
+        "@type": "FAQPage",
+        "@id": `${url}#faq`,
+        mainEntity: page.faqs.map((faq) => ({
+          "@type": "Question",
+          name: faq.q,
+          acceptedAnswer: { "@type": "Answer", text: faq.a },
+        })),
+      },
+      breadcrumb([
+        { name: "All tools", path: "/" },
+        { name: "File size limits", path: "/file-size-limits" },
+        { name: page.title, path },
+      ]),
+    ],
+  };
 }

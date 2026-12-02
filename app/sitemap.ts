@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { absoluteUrl } from "@/lib/seo";
+import { LIMIT_PAGES } from "@/lib/limitPages";
 import {
   CATEGORIES,
   SITE_UPDATED_AT,
@@ -30,6 +31,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly" as const,
       priority: 0.9,
     })),
+    ...LIMIT_PAGES.map((page) => ({
+      url: absoluteUrl(`/${page.slug}`),
+      lastModified: new Date(page.updatedAt),
+      changeFrequency: "monthly" as const,
+      priority: 0.8,
+    })),
+    {
+      url: absoluteUrl("/file-size-limits"),
+      lastModified: new Date("2026-12-02"),
+      changeFrequency: "monthly",
+      priority: 0.7,
+    },
     {
       url: absoluteUrl("/about"),
       lastModified: new Date(SITE_UPDATED_AT),

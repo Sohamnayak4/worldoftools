@@ -309,6 +309,45 @@ async function runConvert(file: File) {
   ]);
 }
 
+// Turns the picture. "fast" writes a rotation note into the MP4 and copies
+// every frame, so nothing is re-encoded. "redraw" re-encodes each frame
+// turned, for players that ignore the note.
+async function runRotate(file: File, angle: 90 | 180 | 270, method: string) {
+  post({ type: "progress", value: 0, note: "Reading the video" });
+  const { source, codec } = await readSource(file);
+  const redraw = method === "redraw";
+  const audioBitrate = source.audio?.bitrate ?? 0;
+  const videoBitrate = Math.max(
+    300_000,
+    Math.round((source.totalBitrate - audioBitrate) * 1.1),
+  );
+  const copyAudio = source.audio === null || source.audio.isAac;
+  const buffer = await convertToMp4(
+    file,
+    {
+      video: redraw
+        ? {
+            codec: "avc",
+            rotate: angle,
+            allowTransformationMetadata: false,
+            quality: new Quality({ bitrate: videoBitrate }),
+            forceTranscode: true,
+          }
+        : { rotate: angle },
+      audio: redraw && !copyAudio ? { codec: "aac" } : {},
+    },
+    (value) => post({ type: "progress", value, note: "Rotating" }),
+  );
+  const turn =
+    angle === 90 ? "90 degrees clockwise" : angle === 180 ? "180 degrees" : "90 degrees counterclockwise";
+  finish(file, buffer, "rotated", [
+    `Turned ${turn}.`,
+    redraw
+      ? `Every frame was redrawn and saved as H.264${codec === "avc" ? "" : `, converted from ${codec.toUpperCase()}`}.`
+      : "The frames were copied with no quality loss. The MP4 tells players to turn the picture.",
+  ]);
+}
+
 async function runTrim(file: File, start: number, end: number) {
   post({ type: "progress", value: 0, note: "Reading the video" });
   const { source } = await readSource(file);
@@ -816,6 +855,12 @@ async function run(file: File, job: EngineJob) {
     }
     requireWebCodecs();
     return runTrim(file, range.start, range.end);
+  }
+  if (preset.kind === "rotate") {
+    requireWebCodecs();
+    const angle = Number(settings.angle ?? 90);
+    if (angle !== 90 && angle !== 180 && angle !== 270) throw new Error("Unknown angle.");
+    return runRotate(file, angle, settings.method ?? "fast");
   }
   if (preset.kind === "compress-gif") {
     return runCompressGif(file, settings.level ?? "medium");
