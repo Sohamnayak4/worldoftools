@@ -28,6 +28,7 @@ function sizeTile(tool: Tool): StripTile {
 
 function outputTile(tool: Tool): StripTile {
   const preset = tool.preset;
+  if (tool.batch) return { title: "ZIP out", detail: "One file per image" };
   switch (preset.kind) {
     case "target-size":
       return tool.engine === "image"

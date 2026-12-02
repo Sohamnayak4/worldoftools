@@ -14,6 +14,7 @@ import {
   runOnPage,
 } from "@/lib/engines/runner";
 import { KB, MB, formatBytes } from "@/lib/format";
+import { takeHandoff } from "@/lib/handoff";
 import type { EngineJob } from "@/lib/engines/types";
 import type { Engine, FileInput, Preset, ToolOption } from "@/lib/tools";
 
@@ -36,6 +37,9 @@ type ToolShellProps = {
   cropPicker?: boolean;
   // Official photo specs to offer in the crop picker.
   cropSpecs?: CropSpec[];
+  // Set when each file is processed on its own and the results come back
+  // together in one ZIP.
+  batch?: boolean;
   // The tool's slug, sent with analytics goals.
   slug: string;
 };
@@ -55,6 +59,9 @@ type Phase =
       seconds: number;
       // True when the result is a picture that can be shown.
       isPicture: boolean;
+      // For batch tools: how many images were done, and how many are still
+      // over the target.
+      batch?: { done: number; over: number };
     }
   // `file` is kept when trying again with the same file makes sense.
   | { name: "error"; message: string; hint: string; file?: File };
@@ -176,6 +183,7 @@ export function ToolShell({
   sizePicker = false,
   cropPicker = false,
   cropSpecs,
+  batch = false,
   slug,
 }: ToolShellProps) {
   const presetTargetBytes =
@@ -242,6 +250,15 @@ export function ToolShell({
         ? [...files, ...picked]
         : picked
       : [picked[0]];
+    if (input.maxFiles !== undefined && list.length > input.maxFiles) {
+      setFiles([]);
+      setPhase({
+        name: "error",
+        message: `That is ${list.length} files. This tool takes up to ${input.maxFiles} at once.`,
+        hint: `Pick ${input.maxFiles} or fewer, then run the rest as a second batch.`,
+      });
+      return;
+    }
     for (const file of list) {
       const problem = checkFile(file, input);
       if (problem) {
@@ -304,7 +321,98 @@ export function ToolShell({
     setPhase({ name: "idle" });
   }
 
+  // Runs the engine once per file with the same settings, then packs the
+  // results into one ZIP. One file that fails does not stop the others.
+  async function startBatch(list: File[]) {
+    const job: EngineJob = { preset, targetBytes, settings };
+    const startedAt = clockMs();
+    const total = list.length;
+    setPhase({ name: "working", file: list[0], progress: 0, note: `Image 1 of ${total}` });
+
+    let cancelled = false;
+    let current: EngineRun | null = null;
+    const cancel = () => {
+      cancelled = true;
+      current?.cancel();
+    };
+    const packed: { name: string; data: Uint8Array }[] = [];
+    const used = new Set<string>();
+    const failed: string[] = [];
+    let over = 0;
+
+    for (let index = 0; index < total && !cancelled; index++) {
+      const item = list[index];
+      const note = `Image ${index + 1} of ${total}`;
+      const run = runEngine(
+        () => createEngineWorker(engine),
+        item,
+        job,
+        (value) =>
+          setPhase((now) =>
+            now.name === "working"
+              ? { ...now, progress: (index + value) / total, note }
+              : now,
+          ),
+      );
+      current = run;
+      runRef.current = { result: run.result, cancel };
+      try {
+        const { blob, fileName } = await run.result;
+        let name = fileName;
+        for (let copy = 2; used.has(name.toLowerCase()); copy++) {
+          name = fileName.replace(/(\.[^.]+)?$/, `-${copy}$1`);
+        }
+        used.add(name.toLowerCase());
+        packed.push({ name, data: new Uint8Array(await blob.arrayBuffer()) });
+        if (targetBytes !== undefined && blob.size > targetBytes) over += 1;
+      } catch (error) {
+        if (error instanceof EngineCancelled) cancelled = true;
+        else failed.push(item.name);
+      }
+    }
+    runRef.current = null;
+
+    if (cancelled) {
+      setPhase({ name: "picked", file: list[0], note: "Cancelled. Your files were not changed." });
+      return;
+    }
+    if (packed.length === 0) {
+      setPhase({
+        name: "error",
+        message: "None of the images could be processed.",
+        hint: "The files may be damaged or in a format this browser cannot open. Try saving them as JPG or PNG first.",
+        file: list[0],
+      });
+      return;
+    }
+    const { zipStore } = await import("@/lib/engines/pack");
+    const zip = new Blob([zipStore(packed)], { type: "application/zip" });
+    clearResultUrl();
+    const url = URL.createObjectURL(zip);
+    urlRef.current = url;
+    const details = [
+      `${packed.length} of ${total} images done, in one ZIP.`,
+    ];
+    if (failed.length > 0) {
+      const named = failed.slice(0, 3).join(", ");
+      const more = failed.length > 3 ? ` and ${failed.length - 3} more` : "";
+      details.push(`Could not open ${named}${more}. Try saving those as JPG first.`);
+    }
+    setPhase({
+      name: "done",
+      file: list[0],
+      size: zip.size,
+      fileName: preset.kind === "resize" ? "resized-images.zip" : "compressed-images.zip",
+      url,
+      details,
+      seconds: (clockMs() - startedAt) / 1000,
+      isPicture: false,
+      batch: { done: packed.length, over },
+    });
+  }
+
   async function start(file: File) {
+    if (batch && files.length > 1) return startBatch(files);
     const fakeFail =
       new URLSearchParams(window.location.search).get("fake") === "fail";
     const job: EngineJob = {
@@ -428,6 +536,27 @@ export function ToolShell({
     return () => document.removeEventListener("paste", onPaste);
   }, [phase.name]);
 
+  // Files dropped on the homepage for this tool arrive here once.
+  useEffect(() => {
+    const handed = takeHandoff(slug);
+    if (handed) pickFileRef.current?.(handed);
+  }, [slug]);
+
+  // Ctrl O or Cmd O opens the file picker, except while a job runs.
+  useEffect(() => {
+    if (phase.name === "working") return;
+    const picked = phase.name === "picked";
+    function onKey(event: KeyboardEvent) {
+      if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return;
+      if (event.key.toLowerCase() !== "o") return;
+      event.preventDefault();
+      addingRef.current = picked && input.multiple === true;
+      fileInputRef.current?.click();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [phase.name, input.multiple]);
+
   // Move keyboard focus to the panel when its content changes, so the next
   // action is one Tab away.
   useEffect(() => {
@@ -535,7 +664,7 @@ export function ToolShell({
           dragOver ? "border-accent-ink" : "border-line"
         }`}
       >
-        {targetBytes !== undefined && (
+        {targetBytes !== undefined && !batch && (
           <div className="border-b border-line px-4 pt-3 pb-1">
             <LimitGauge
               limitBytes={targetBytes}
@@ -560,13 +689,16 @@ export function ToolShell({
             <button
               type="button"
               className={primaryButton}
+              title="Shortcut: Ctrl O, or Cmd O on a Mac"
               onClick={() => fileInputRef.current?.click()}
             >
               {input.multiple ? `Choose ${input.noun}s` : `Choose ${input.noun}`}
             </button>
             <p className="mt-4 text-sm text-muted">{formatList(input)}</p>
             <p className="mt-1 max-w-[46ch] text-sm text-muted">
-              {input.maxBytesPhone !== undefined
+              {input.maxFiles !== undefined
+                ? `Up to ${input.maxFiles} files at once. Each can be up to ${formatBytes(input.maxBytes)} on a computer${input.maxBytesPhone !== undefined ? ` and ${formatBytes(input.maxBytesPhone)} on a phone` : ""}, because your device does the work.`
+                : input.maxBytesPhone !== undefined
                 ? `Up to ${formatBytes(input.maxBytes)} on a computer and ${formatBytes(input.maxBytesPhone)} on a phone, because your device does the work. You can also paste a file.`
                 : `Up to ${formatBytes(input.maxBytes)}, because your device does the work. You can also paste a file.`}
             </p>
@@ -637,6 +769,8 @@ export function ToolShell({
                       <span className="min-w-0 flex-1 truncate text-sm">
                         {item.name}
                       </span>
+                      {!batch && (
+                      <>
                       <button
                         type="button"
                         className={listButton}
@@ -655,6 +789,8 @@ export function ToolShell({
                       >
                         Down
                       </button>
+                      </>
+                      )}
                       <button
                         type="button"
                         className={listButton}
@@ -754,7 +890,14 @@ export function ToolShell({
               })}
             {targetBytes !== undefined && targetValid && (
               <p className="mt-3 text-sm text-muted">
-                {phase.file.size > targetBytes
+                {batch && many
+                  ? (() => {
+                      const overCount = files.filter((item) => item.size > targetBytes).length;
+                      return overCount === 0
+                        ? "Every image already fits the target."
+                        : `${overCount} of ${files.length} images are over the target.`;
+                    })()
+                  : phase.file.size > targetBytes
                   ? `This file is ${formatBytes(phase.file.size - targetBytes)} over the target.`
                   : "This file already fits the target."}
               </p>
@@ -835,13 +978,25 @@ export function ToolShell({
               {targetBytes !== undefined && (
                 <>
                   <dt className="text-muted">Target</dt>
-                  <dd>{formatBytes(targetBytes)}</dd>
+                  <dd>
+                    {formatBytes(targetBytes)}
+                    {phase.batch ? " per image" : ""}
+                  </dd>
                 </>
               )}
               <dt className="text-muted">Result</dt>
               <dd className="font-semibold">{formatBytes(phase.size)}</dd>
             </dl>
-            {targetBytes !== undefined &&
+            {targetBytes !== undefined && phase.batch &&
+              (phase.batch.over === 0 ? (
+                <p className="mt-2">Every image fits under the target.</p>
+              ) : (
+                <p className="mt-2 text-over">
+                  {phase.batch.over} of {phase.batch.done} images are still over
+                  the target. Try a larger target for those.
+                </p>
+              ))}
+            {targetBytes !== undefined && !phase.batch &&
               (phase.size <= targetBytes ? (
                 <p className="mt-2">The result fits under the target.</p>
               ) : (
@@ -863,7 +1018,7 @@ export function ToolShell({
                 data-pm-goal="file_download"
                 data-pm-goal-tool={slug}
               >
-                Download file
+                {phase.batch ? "Download ZIP" : "Download file"}
               </a>
               <button
                 type="button"

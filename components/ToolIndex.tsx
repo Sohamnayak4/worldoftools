@@ -20,6 +20,7 @@ export function ToolIndex({
   featured,
   intro,
   aside,
+  drop,
 }: {
   categories: NavCategory[];
   icons: Record<string, ReactNode>;
@@ -29,6 +30,9 @@ export function ToolIndex({
   intro?: ReactNode;
   // Shown beside the headline and search on wide screens, below on phones.
   aside?: ReactNode;
+  // Shown under the search box on wide screens, and under the aside on
+  // phones, so the aside stays near the top there.
+  drop?: ReactNode;
 }) {
   const urlQuery = useSyncExternalStore(subscribePopState, getSearchQuery, getEmptyQuery);
   const [typed, setTyped] = useState<string | null>(null);
@@ -84,7 +88,12 @@ export function ToolIndex({
             </div>
           </div>
         </div>
-        {aside}
+        {aside && (
+          <div className="flex flex-col lg:col-start-2 lg:row-span-2 lg:row-start-1 [&>*]:flex-1">
+            {aside}
+          </div>
+        )}
+        {drop && <div className="lg:col-start-1">{drop}</div>}
       </div>
       <p role="status" className="mt-2 min-h-5 text-sm text-muted">
         {!searching ? "" : count === 0 ? "No tools match that search. Try a shorter word." : `${count} ${count === 1 ? "tool" : "tools"} match.`}

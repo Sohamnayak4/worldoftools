@@ -619,6 +619,14 @@ async function run(
     }
     if (preset.kind === "favicon") return await runFavicon(file, bitmap);
     if (preset.kind === "resize") {
+      // Batch resize: scale so the longest side matches, never enlarging.
+      if (!job.size && settings.longest) {
+        const longest = Number(settings.longest);
+        const scale = Math.min(1, longest / Math.max(bitmap.width, bitmap.height));
+        const width = Math.max(1, Math.round(bitmap.width * scale));
+        const height = Math.max(1, Math.round(bitmap.height * scale));
+        return await runResize(file, bitmap, width, height);
+      }
       if (!job.size) throw new Error("No width and height were given.");
       return await runResize(file, bitmap, job.size.width, job.size.height);
     }

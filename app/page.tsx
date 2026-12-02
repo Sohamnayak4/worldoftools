@@ -1,10 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AdSlots } from "@/components/AdSlots";
+import { FileDrop } from "@/components/FileDrop";
 import { ToolIndex } from "@/components/ToolIndex";
 import { CategoryIcon, ToolIcon } from "@/components/ToolIcon";
 import { jsonLdHtml, siteJsonLd } from "@/lib/jsonld";
-import { navCategories, navTools } from "@/lib/nav";
+import { dropTools, navCategories, navTools } from "@/lib/nav";
 import { getTool, tools } from "@/lib/tools";
 
 // Featured tiles at the top. Change freely: each is a slug.
@@ -74,6 +75,7 @@ export default async function HomePage() {
             </>
           }
           aside={<AdSlots />}
+          drop={<FileDrop tools={dropTools} icons={icons} />}
         />
       </div>
     </div>

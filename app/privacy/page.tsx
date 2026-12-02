@@ -40,6 +40,18 @@ const STORAGE: { name: string; kind: string; keeps: string; why: string }[] = [
     keeps: "Until you remove it",
     why: "Only set if you switch between the light and dark theme.",
   },
+  {
+    name: "recent-tools",
+    kind: "Local storage",
+    keeps: "Until you remove it",
+    why: "The names of the last 5 tools you opened, shown under Recent in the menu. Never your files or anything you type. The Clear button removes it.",
+  },
+  {
+    name: "pages-v1 and assets-v1",
+    kind: "Browser cache",
+    keeps: "Until the site updates it or you clear site data",
+    why: "Copies of the site's own pages and code, so tools you have used before work offline. Your files are never stored.",
+  },
 ];
 
 export default function PrivacyPage() {

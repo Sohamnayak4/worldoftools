@@ -332,6 +332,8 @@ export type FileInput = {
   multiple?: boolean;
   // Fewest files the tool needs, when it takes several.
   minFiles?: number;
+  // Most files the tool takes at once, when it takes several.
+  maxFiles?: number;
   // A clearer message for one specific wrong file type that people often
   // pick by mistake. Checked before the general wrong-type message.
   commonMistake?: { mimePrefix: string; message: string; hint: string };
@@ -367,6 +369,9 @@ export type Tool = {
   sizePicker?: boolean;
   // Set when the visitor drags a crop box over a preview.
   cropPicker?: boolean;
+  // Set when each picked file is processed on its own with the same
+  // settings, and the results come back together in one ZIP.
+  batch?: boolean;
   // The main button says what happens: "Compress video".
   actionLabel: string;
   primaryKeyword: string;
@@ -551,6 +556,15 @@ const IMAGE_INPUT: FileInput = {
   article: "an",
   examples: "a JPG or PNG photo",
   ...IMAGE_CAPS,
+};
+
+// Many pictures at once, for batch tools. Each one is processed on its own,
+// so the cap per image stays the same.
+const BATCH_IMAGES_INPUT: FileInput = {
+  ...IMAGE_INPUT,
+  multiple: true,
+  maxFiles: 50,
+  examples: "JPG or PNG photos",
 };
 
 const PNG_INPUT: FileInput = {
@@ -2783,6 +2797,162 @@ export const tools: Tool[] = [
       "png-to-jpg",
       "remove-exif",
     ],
+  },
+  {
+    slug: "compress-multiple-images",
+    category: "image",
+    engine: "image",
+    preset: {
+      kind: "target-size",
+      targetBytes: 100 * KB,
+      userCanSetTarget: true,
+    },
+    input: BATCH_IMAGES_INPUT,
+    batch: true,
+    actionLabel: "Compress images",
+    primaryKeyword: "compress multiple images",
+    secondaryKeywords: [
+      "bulk image compressor",
+      "batch compress images",
+      "compress images at once",
+      "reduce size of multiple photos",
+    ],
+    title: "Compress multiple images at once, free and no upload",
+    h1: "Compress multiple images",
+    blurb: "Up to 50 photos at once, each under your target",
+    metaDescription:
+      "Compress multiple images at once in your browser. Pick up to 50 photos, set a target like 100KB, and download them all in one ZIP. Nothing is uploaded.",
+    shortAnswer:
+      "To compress multiple images, pick up to 50 photos, keep the 100KB target or type your own, and press Compress images. Each image is compressed to fit under the target in your browser, and all of them download together in one ZIP.",
+    howItWorks: [
+      "Pick up to 50 images, or drop them all at once. This bulk image compressor reads them on your device.",
+      "Keep the 100KB target or type the size each image must fit under.",
+      "Press Compress images. To batch compress images, the tool works on one image at a time. It lowers JPEG quality first, then the size in pixels, until each one fits.",
+      "Download one ZIP with every compressed image inside. The page says how many fit under the target.",
+    ],
+    facts: [
+      RUNS_LOCALLY,
+      { label: "Images at once", value: "Up to 50. For more, run a second batch" },
+      { label: "Target size", value: "100KB per image by default. You can type another size" },
+      { label: "Output", value: "One ZIP file with a JPG for each image" },
+      {
+        label: "Method",
+        value: "Quality is lowered first, down to 60. Then the picture shrinks in pixels",
+      },
+      { label: "Max file size", value: "50 MB per image on a computer, 30 MB on a phone" },
+      IMAGE_BROWSERS,
+    ],
+    faqs: [
+      {
+        q: "How do I compress multiple images at once?",
+        a: "Pick or drop all the images here, keep the 100KB target or type your own, and press Compress images. You can compress images at once instead of one by one, and you get one ZIP with all of them.",
+      },
+      {
+        q: "How many images can I compress at once?",
+        a: "Up to 50 in one batch. Each image can be up to 50 MB on a computer and 30 MB on a phone. For more, run a second batch.",
+      },
+      {
+        q: "How do I reduce size of multiple photos for a form or website?",
+        a: "Set the target to the size the site asks for, such as 100KB or 200KB. Every photo is checked against that target, and the page tells you if any is still over.",
+      },
+      {
+        q: "Are my images uploaded?",
+        a: "No. Every image is compressed in your browser, one after another, so none of them is sent to a server.",
+      },
+      {
+        q: "Why is the ZIP about the same size as the images inside?",
+        a: "The images are already compressed JPGs, so the ZIP stores them as they are. Its size is the total of the images inside.",
+      },
+    ],
+    relatedSlugs: [
+      "compress-image",
+      "compress-image-to-100kb",
+      "resize-multiple-images",
+      "image-to-pdf",
+    ],
+    updatedAt: "2026-12-02",
+  },
+  {
+    slug: "resize-multiple-images",
+    category: "image",
+    engine: "image",
+    preset: { kind: "resize" },
+    input: BATCH_IMAGES_INPUT,
+    batch: true,
+    options: [
+      {
+        id: "longest",
+        label: "Longest side",
+        choices: [
+          { value: "3840", label: "3840 pixels, 4K" },
+          { value: "2560", label: "2560 pixels" },
+          { value: "1920", label: "1920 pixels, full HD" },
+          { value: "1280", label: "1280 pixels" },
+          { value: "1080", label: "1080 pixels, social posts" },
+          { value: "800", label: "800 pixels" },
+          { value: "640", label: "640 pixels, small" },
+        ],
+        defaultValue: "1920",
+      },
+    ],
+    actionLabel: "Resize images",
+    primaryKeyword: "resize multiple images",
+    secondaryKeywords: [
+      "bulk image resizer",
+      "batch resize images",
+      "resize photos at once",
+      "make many images smaller",
+    ],
+    title: "Resize multiple images at once, free and no upload",
+    h1: "Resize multiple images",
+    blurb: "Set the longest side, up to 50 images at once",
+    metaDescription:
+      "Resize multiple images at once in your browser. Pick up to 50 photos, choose the longest side in pixels, and download them all in one ZIP. No upload.",
+    shortAnswer:
+      "To resize multiple images, pick up to 50 photos, choose how long the longest side should be, such as 1920 pixels, and press Resize images. Each one keeps its proportions, and all of them download together in one ZIP.",
+    howItWorks: [
+      "Drop in a folder's worth of photos, up to 50. This bulk image resizer opens each one on your device.",
+      "Choose the longest side, such as 1920 pixels for full HD or 1080 pixels for social posts.",
+      "Press Resize images. To batch resize images, each one is scaled so its longest side matches, with its proportions kept.",
+      "Images already smaller than that keep their size. Nothing is enlarged.",
+      "Download one ZIP with every resized image inside.",
+    ],
+    facts: [
+      RUNS_LOCALLY,
+      {
+        label: "Images at once",
+        value: "Up to 50 per batch, so you can resize photos at once instead of one by one",
+      },
+      { label: "Longest side", value: "640 to 3840 pixels. The default is 1920 pixels" },
+      { label: "Proportions", value: "Kept. Pictures are never stretched or enlarged" },
+      {
+        label: "Output",
+        value: "One ZIP. JPG, PNG and WebP keep their format. Other formats are saved as JPG",
+      },
+      { label: "Quality", value: "JPG and WebP are saved at quality 90" },
+      { label: "Max file size", value: "50 MB per image on a computer, 30 MB on a phone" },
+      IMAGE_BROWSERS,
+    ],
+    faqs: [
+      {
+        q: "How do I resize multiple images at once?",
+        a: "Pick or drop all the images, choose the longest side, and press Resize images. You get one ZIP with every image resized.",
+      },
+      {
+        q: "Will my photos be stretched?",
+        a: "No. Each image is scaled by the same amount on both sides, so a tall photo stays tall and a wide one stays wide.",
+      },
+      {
+        q: "What size should I pick to make many images smaller for the web?",
+        a: "1920 pixels suits full screen pictures on most sites. 1280 pixels or less gives smaller files for blogs and email.",
+      },
+      {
+        q: "Are my images uploaded?",
+        a: "No. Every image is resized in your browser, one after another, so none of them is sent to a server.",
+      },
+    ],
+    relatedSlugs: ["resize-image", "compress-multiple-images", "compress-image", "crop-image"],
+    updatedAt: "2026-12-02",
   },
   {
     slug: "remove-exif",

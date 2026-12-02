@@ -6,6 +6,7 @@ import { Breadcrumb } from "@/components/Breadcrumb";
 import { CategoryPage } from "@/components/CategoryPage";
 import { LimitGauge } from "@/components/LimitGauge";
 import { ToolShell } from "@/components/ToolShell";
+import { RecordVisit } from "@/components/RecordVisit";
 import { UtilityTool } from "@/components/UtilityTool";
 import { isWidgetName } from "@/lib/widgets";
 import { specsFor } from "@/lib/photoSpecs";
@@ -66,6 +67,7 @@ export default async function ToolPage({ params }: PageProps<"/[slug]">) {
   return (
     <article className="mx-auto max-w-[880px]">
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdHtml(toolJsonLd(tool))} />
+      <RecordVisit slug={tool.slug} />
       <Breadcrumb trail={[{ href: `/${tool.category}`, label: getCategory(tool.category)?.h1 ?? "Tools" }]} />
       <h1 className="mt-2 text-3xl font-semibold sm:text-4xl">{tool.h1}</h1>
       <p className="mt-3 max-w-[65ch]">{tool.shortAnswer}</p>
@@ -82,6 +84,7 @@ export default async function ToolPage({ params }: PageProps<"/[slug]">) {
             options={tool.options}
             range={tool.range}
             sizePicker={tool.sizePicker}
+            batch={tool.batch}
             cropPicker={tool.cropPicker}
             cropSpecs={
               tool.preset.kind === "crop" && tool.preset.specs
