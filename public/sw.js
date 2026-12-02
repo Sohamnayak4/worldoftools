@@ -9,8 +9,14 @@
 // The saved copy is used only when the network fails.
 // Code in /_next/static: cache first. Those file names change with every
 // release, so a saved copy is never out of date.
+//
+// Worker scripts are never touched. Next.js starts every tool engine from
+// one loader file and tells it which engine to load in the part of the
+// address after #. The cache ignores that part, so a saved loader would
+// start the engine of the first tool used for every later tool. Version 1
+// did exactly that, so its caches are deleted.
 
-const VERSION = "v1";
+const VERSION = "v2";
 const PAGES = `pages-${VERSION}`;
 const ASSETS = `assets-${VERSION}`;
 const MAX_PAGES = 60;
@@ -92,6 +98,8 @@ async function fileFromNetwork(request) {
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
+  // Worker scripts go straight to the network. See the note at the top.
+  if (request.destination === "worker" || request.destination === "sharedworker") return;
   const url = new URL(request.url);
   // Only this site. Analytics and anything else go straight to the network.
   if (url.origin !== self.location.origin) return;

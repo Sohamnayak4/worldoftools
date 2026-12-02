@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
 // Must match PAGES in public/sw.js.
-const PAGES_CACHE = "pages-v1";
+const PAGES_CACHE = "pages-v2";
 
 // Registers public/sw.js, which keeps the site's own pages and code on the
 // device so tools that were used before keep working offline.
