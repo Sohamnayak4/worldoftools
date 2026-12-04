@@ -1,4 +1,6 @@
 import { KB, MB, formatBytes } from "@/lib/format";
+import type { Locale } from "@/lib/i18n/locales";
+import { UI } from "@/lib/i18n/ui";
 
 // The limit gauge: a ruler that shows a file's size against a limit line.
 // With no file it shows only the ruler and the limit marker.
@@ -10,6 +12,7 @@ type LimitGaugeProps = {
   // Size the ruler is scaled to. Pass the original file size so the ticks
   // stay still while the bar moves to the result size.
   scaleBytes?: number;
+  locale?: Locale;
 };
 
 const NICE_STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
@@ -34,7 +37,9 @@ export function LimitGauge({
   limitBytes,
   sizeBytes,
   scaleBytes,
+  locale = "en",
 }: LimitGaugeProps) {
+  const ui = UI[locale];
   const { unit, unitLabel, max, ticks } = buildScale(
     limitBytes,
     Math.max(sizeBytes ?? 0, scaleBytes ?? 0),
@@ -45,10 +50,10 @@ export function LimitGauge({
   const majors = ticks.filter((tick) => tick.major);
 
   const summary = !hasFile
-    ? `Limit ${formatBytes(limitBytes)}. No file picked yet.`
+    ? ui.gaugeNoFile(formatBytes(limitBytes))
     : over
-      ? `${formatBytes(sizeBytes)}. Over the ${formatBytes(limitBytes)} limit.`
-      : `${formatBytes(sizeBytes)}. Fits under the ${formatBytes(limitBytes)} limit.`;
+      ? ui.gaugeOver(formatBytes(sizeBytes), formatBytes(limitBytes))
+      : ui.gaugeFits(formatBytes(sizeBytes), formatBytes(limitBytes));
 
   return (
     <div role="img" aria-label={summary} className="select-none">
@@ -57,7 +62,7 @@ export function LimitGauge({
           className="absolute bottom-1 whitespace-nowrap pl-1.5"
           style={{ left: `${pct(limitBytes)}%` }}
         >
-          Limit {formatBytes(limitBytes)}
+          {ui.gaugeLimit(formatBytes(limitBytes))}
         </span>
       </div>
       <div className="relative h-4 border border-line bg-surface">

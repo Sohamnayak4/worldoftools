@@ -14,6 +14,8 @@ import { isWidgetName } from "@/lib/widgets";
 import { specsFor } from "@/lib/photoSpecs";
 import { jsonLdHtml, toolJsonLd } from "@/lib/jsonld";
 import { pageMeta } from "@/lib/seo";
+import { hreflangFor } from "@/lib/i18n/content";
+import { LanguageLinks } from "@/components/LanguageLinks";
 import { stripFor } from "@/lib/strip";
 import {
   CATEGORIES,
@@ -57,6 +59,7 @@ export async function generateMetadata({
       title: limitPage.title,
       description: limitPage.metaDescription,
       path: `/${limitPage.slug}`,
+      languages: hreflangFor(limitPage.slug),
     });
   }
   if (slug === LIMITS_INDEX) {
@@ -73,6 +76,7 @@ export async function generateMetadata({
     title: tool.title,
     description: tool.metaDescription,
     path: `/${tool.slug}`,
+    languages: hreflangFor(tool.slug),
   });
 }
 
@@ -209,6 +213,8 @@ export default async function ToolPage({ params }: PageProps<"/[slug]">) {
           </p>
         )}
       </section>
+
+      <LanguageLinks locale="en" englishSlug={tool.slug} />
     </article>
   );
 }

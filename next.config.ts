@@ -11,6 +11,9 @@ const nextConfig: NextConfig = {
     // that import each other. Dev builds never hoist, so only production
     // broke. Keep this off unless that is retested on a production build.
     turbopackScopeHoisting: false,
+    // Each language has its own root layout (app/(en), app/(es) and so on),
+    // so the 404 for unknown addresses is app/global-not-found.tsx.
+    globalNotFound: true,
   },
   turbopack: {
     rules: {

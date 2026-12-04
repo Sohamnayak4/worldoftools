@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { OPEN_SEARCH_EVENT } from "./SearchButton";
 import { type NavTool, matchTools } from "@/lib/navMatch";
+import { useUi } from "@/lib/i18n/LocaleProvider";
 
 // Site-wide tool search. Opens with Ctrl K or Cmd K, or the search buttons.
 export function SearchDialog({
@@ -13,6 +14,7 @@ export function SearchDialog({
   tools: NavTool[];
   icons: Record<string, ReactNode>;
 }) {
+  const ui = useUi();
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -53,7 +55,7 @@ export function SearchDialog({
   return (
     <dialog
       ref={dialogRef}
-      aria-label="Search tools"
+      aria-label={ui.searchTools}
       onClick={(event) => {
         // A click on the backdrop closes the dialog.
         if (event.target === dialogRef.current) dialogRef.current?.close();
@@ -69,8 +71,8 @@ export function SearchDialog({
           aria-expanded="true"
           aria-controls={listId}
           aria-activedescendant={results[active] ? `${listId}-${results[active].slug}` : undefined}
-          aria-label="Search tools"
-          placeholder="Search tools"
+          aria-label={ui.searchTools}
+          placeholder={ui.searchTools}
           autoComplete="off"
           onChange={(event) => {
             setQuery(event.target.value);
@@ -91,9 +93,9 @@ export function SearchDialog({
           className="w-full rounded-ctl bg-bg px-3 py-2.5 text-base placeholder:text-muted"
         />
       </div>
-      <ul id={listId} role="listbox" aria-label="Tools" className="max-h-[50vh] overflow-y-auto p-1">
+      <ul id={listId} role="listbox" aria-label={ui.toolsHeading} className="max-h-[50vh] overflow-y-auto p-1">
         {results.length === 0 ? (
-          <li className="px-3 py-4 text-sm text-muted">No tools match. Try a shorter word.</li>
+          <li className="px-3 py-4 text-sm text-muted">{ui.noToolsMatch}</li>
         ) : (
           results.map((tool, index) => (
             <li

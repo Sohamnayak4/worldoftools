@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { formatBytes } from "@/lib/format";
 import { handOff } from "@/lib/handoff";
 import { type DropTool, toolsForFiles } from "@/lib/navMatch";
+import { useUi } from "@/lib/i18n/LocaleProvider";
 
 function extensionOf(file: File): string {
   const dot = file.name.lastIndexOf(".");
@@ -22,6 +23,7 @@ export function FileDrop({
   tools: DropTool[];
   icons: Record<string, ReactNode>;
 }) {
+  const ui = useUi();
   const [files, setFiles] = useState<File[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -59,7 +61,7 @@ export function FileDrop({
   const label =
     files.length === 1
       ? `${files[0].name}, ${formatBytes(total)}`
-      : `${files.length} files, ${formatBytes(total)}`;
+      : ui.dropFiles(files.length, formatBytes(total));
   const kinds = [...new Set(files.map(extensionOf).filter(Boolean))].join(" and ");
 
   return (
@@ -95,16 +97,16 @@ export function FileDrop({
       >
         <Upload size={20} aria-hidden="true" className="shrink-0 text-accent-ink" />
         <p className="min-w-0 flex-1 basis-56">
-          Drop any file here to see the tools that work with it.
-          <span className="block text-sm text-muted">It stays on your device.</span>
+          {ui.dropPrompt}
+          <span className="block text-sm text-muted">{ui.dropStays}</span>
         </p>
         <button
           type="button"
-          title="Shortcut: Ctrl O, or Cmd O on a Mac"
+          title={ui.shortcutOpen}
           onClick={() => inputRef.current?.click()}
           className="rounded-ctl border border-line px-4 py-2 hover:text-accent-ink"
         >
-          Choose file
+          {ui.chooseFile}
         </button>
       </div>
 
@@ -118,15 +120,13 @@ export function FileDrop({
                 onClick={() => setFiles([])}
                 className="shrink-0 text-sm text-muted hover:text-text"
               >
-                Clear
+                {ui.clear}
               </button>
             </div>
             {matches.length > 0 ? (
               <>
                 <p className="mt-1 text-sm text-muted">
-                  {matches.length} {matches.length === 1 ? "tool works" : "tools work"} with{" "}
-                  {files.length === 1 ? "this file" : "these files"}. Pick one and the{" "}
-                  {files.length === 1 ? "file opens" : "files open"} in it.
+                  {ui.dropToolsWork(matches.length, files.length)}
                 </p>
                 <ul className="mt-2 grid gap-x-6 border-t border-line sm:grid-cols-2">
                   {matches.map((tool) => (
@@ -146,8 +146,8 @@ export function FileDrop({
             ) : (
               <p className="mt-1 text-sm">
                 {files.length > 1
-                  ? "No tool here takes these files together. Drop one file at a time to see the tools for each."
-                  : `No tool here works with ${kinds ? `${kinds} files` : "this file"} yet. Try a video, audio, image or PDF file.`}
+                  ? ui.dropNoneTogether
+                  : ui.dropNoneFor(kinds)}
               </p>
             )}
           </div>

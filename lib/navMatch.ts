@@ -3,6 +3,8 @@ import type { Category } from "./tools";
 // Types and search used by client components. This file must not import
 // the registry itself, or every tool's page text ships in the browser bundle.
 export type NavTool = {
+  // The address without the leading slash. For a translated tool this
+  // includes the language, like "es/comprimir-pdf".
   slug: string;
   name: string;
   blurb: string;
@@ -14,6 +16,9 @@ export type NavCategory = {
   id: Category;
   label: string;
   tools: NavTool[];
+  // False when the category has no page of its own, as in a translated
+  // site. Its heading is then plain text.
+  linked?: boolean;
 };
 
 // Words that must all appear in a tool's name, blurb or keywords.

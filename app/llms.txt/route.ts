@@ -1,3 +1,5 @@
+import { CONTENT } from "@/lib/i18n/content";
+import { FOREIGN_LOCALES, LOCALE_INFO } from "@/lib/i18n/locales";
 import { absoluteUrl } from "@/lib/seo";
 import { SITE_NAME, SITE_PROMISE } from "@/lib/site";
 import { CATEGORIES, toolsIn } from "@/lib/tools";
@@ -35,6 +37,14 @@ export function GET() {
     lines.push(`- [${page.h1}](${absoluteUrl(`/${page.slug}`)}): ${sourced}.`);
   }
   lines.push("");
+  // Translated pages, by language. Same tools, same numbers.
+  for (const locale of FOREIGN_LOCALES) {
+    lines.push(`## ${LOCALE_INFO[locale].name}`, "");
+    for (const local of [...CONTENT[locale].tools, ...CONTENT[locale].limitPages]) {
+      lines.push(`- [${local.h1}](${absoluteUrl(`/${locale}/${local.localSlug}`)}): ${local.shortAnswer}`);
+    }
+    lines.push("");
+  }
   lines.push(
     "## Optional",
     "",

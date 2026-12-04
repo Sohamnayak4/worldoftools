@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { type ReactNode, useSyncExternalStore } from "react";
 import type { NavCategory } from "@/lib/navMatch";
+import { useUi } from "@/lib/i18n/LocaleProvider";
 import { clearRecent, getRecentSnapshot, parseRecent, subscribeRecent } from "@/lib/recent";
 
 const noRecent = () => "";
@@ -20,6 +21,7 @@ export function SidebarNav({
   icons: Record<string, ReactNode>;
   onNavigate?: () => void;
 }) {
+  const ui = useUi();
   const pathname = usePathname();
   const current = pathname.replace(/^\//, "");
   // Recent tools live in this browser only, so the server renders none.
@@ -29,17 +31,17 @@ export function SidebarNav({
     .map((slug) => bySlug.get(slug))
     .filter((tool) => tool !== undefined);
   return (
-    <nav aria-label="Tools">
+    <nav aria-label={ui.toolsHeading}>
       {recent.length > 0 && (
         <div className="mb-4">
           <div className="flex items-center justify-between px-2">
-            <p className="text-xs text-muted">Recent</p>
+            <p className="text-xs text-muted">{ui.recent}</p>
             <button
               type="button"
               onClick={clearRecent}
               className="text-xs text-muted hover:text-text"
             >
-              Clear
+              {ui.clear}
             </button>
           </div>
           <ul className="mt-1">
@@ -59,7 +61,7 @@ export function SidebarNav({
           </ul>
         </div>
       )}
-      <p className="px-2 text-xs text-muted">Tools</p>
+      <p className="px-2 text-xs text-muted">{ui.toolsHeading}</p>
       <ul className="mt-1">
         {categories.map((category) => {
           const open =
@@ -79,16 +81,18 @@ export function SidebarNav({
                   />
                 </summary>
                 <ul className="mb-1 ml-3 border-l border-line pl-2">
-                  <li>
-                    <Link
-                      href={`/${category.id}`}
-                      onClick={onNavigate}
-                      aria-current={current === category.id ? "page" : undefined}
-                      className="block rounded-ctl px-2 py-1 text-sm text-muted no-underline hover:text-text aria-[current=page]:bg-surface aria-[current=page]:text-text"
-                    >
-                      All {category.label.toLowerCase()} tools
-                    </Link>
-                  </li>
+                  {category.linked !== false && (
+                    <li>
+                      <Link
+                        href={`/${category.id}`}
+                        onClick={onNavigate}
+                        aria-current={current === category.id ? "page" : undefined}
+                        className="block rounded-ctl px-2 py-1 text-sm text-muted no-underline hover:text-text aria-[current=page]:bg-surface aria-[current=page]:text-text"
+                      >
+                        {ui.allInCategory(category.label)}
+                      </Link>
+                    </li>
+                  )}
                   {category.tools.map((tool) => (
                     <li key={tool.slug}>
                       <Link

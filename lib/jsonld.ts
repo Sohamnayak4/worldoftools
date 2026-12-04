@@ -1,3 +1,5 @@
+import { type ForeignLocale, LOCALE_INFO } from "./i18n/locales";
+import type { LocalLimitPage, LocalTool } from "./i18n/types";
 import { absoluteUrl } from "./seo";
 import { SITE_NAME, SITE_URL } from "./site";
 import {
@@ -234,5 +236,121 @@ export function limitPageJsonLd(page: {
         { name: page.title, path },
       ]),
     ],
+  };
+}
+
+// A translated tool page. Same graph as toolJsonLd, with the translated
+// text, the page's own address and its language.
+export function localToolJsonLd(
+  tool: Tool,
+  local: LocalTool,
+  locale: ForeignLocale,
+  homeName: string,
+): Json {
+  const path = `/${locale}/${local.localSlug}`;
+  const url = absoluteUrl(path);
+  const inLanguage = LOCALE_INFO[locale].htmlLang;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "@id": `${url}#app`,
+        name: local.h1,
+        url,
+        description: local.metaDescription,
+        applicationCategory: APP_CATEGORY[tool.category],
+        operatingSystem: "Any",
+        browserRequirements: "Requires a current web browser with JavaScript",
+        inLanguage,
+        dateModified: toolUpdatedAt(tool),
+        featureList: local.facts.slice(0, 6).map((fact) => `${fact.label}: ${fact.value}`),
+        isAccessibleForFree: true,
+        offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+        provider: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
+      },
+      {
+        "@type": "HowTo",
+        "@id": `${url}#howto`,
+        name: local.h1,
+        description: local.shortAnswer,
+        inLanguage,
+        step: local.howItWorks.map((text, index) => ({
+          "@type": "HowToStep",
+          position: index + 1,
+          text,
+        })),
+      },
+      {
+        "@type": "FAQPage",
+        "@id": `${url}#faq`,
+        inLanguage,
+        mainEntity: local.faqs.map((faq) => ({
+          "@type": "Question",
+          name: faq.q,
+          acceptedAnswer: { "@type": "Answer", text: faq.a },
+        })),
+      },
+      breadcrumb([
+        { name: homeName, path: `/${locale}` },
+        { name: local.h1, path },
+      ]),
+    ],
+  };
+}
+
+// A translated platform limit page.
+export function localLimitPageJsonLd(
+  local: LocalLimitPage,
+  updatedAt: string,
+  locale: ForeignLocale,
+  homeName: string,
+): Json {
+  const path = `/${locale}/${local.localSlug}`;
+  const url = absoluteUrl(path);
+  const inLanguage = LOCALE_INFO[locale].htmlLang;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": `${url}#page`,
+        name: local.title,
+        url,
+        description: local.metaDescription,
+        inLanguage,
+        dateModified: updatedAt,
+        isPartOf: { "@id": `${SITE_URL}/#website` },
+      },
+      {
+        "@type": "FAQPage",
+        "@id": `${url}#faq`,
+        inLanguage,
+        mainEntity: local.faqs.map((faq) => ({
+          "@type": "Question",
+          name: faq.q,
+          acceptedAnswer: { "@type": "Answer", text: faq.a },
+        })),
+      },
+      breadcrumb([
+        { name: homeName, path: `/${locale}` },
+        { name: local.h1, path },
+      ]),
+    ],
+  };
+}
+
+// A translated homepage.
+export function localHomeJsonLd(locale: ForeignLocale, title: string, description: string): Json {
+  const url = absoluteUrl(`/${locale}`);
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "@id": `${url}#page`,
+    name: title,
+    url,
+    description,
+    inLanguage: LOCALE_INFO[locale].htmlLang,
+    isPartOf: { "@id": `${SITE_URL}/#website` },
   };
 }

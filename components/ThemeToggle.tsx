@@ -1,6 +1,9 @@
 "use client";
 
+import { useUi } from "@/lib/i18n/LocaleProvider";
+
 export function ThemeToggle() {
+  const ui = useUi();
   function toggle() {
     const root = document.documentElement;
     const next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
@@ -18,8 +21,8 @@ export function ThemeToggle() {
       onClick={toggle}
       className="rounded-ctl border border-line px-3 py-1.5 text-sm text-muted hover:text-text"
     >
-      <span className="when-dark">Light theme</span>
-      <span className="when-light">Dark theme</span>
+      <span className="when-dark">{ui.lightTheme}</span>
+      <span className="when-light">{ui.darkTheme}</span>
     </button>
   );
 }

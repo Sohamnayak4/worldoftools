@@ -5,6 +5,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { SearchButton } from "./SearchButton";
 import { SidebarNav } from "./SidebarNav";
 import type { NavCategory } from "@/lib/navMatch";
+import { useUi } from "@/lib/i18n/LocaleProvider";
 
 // The sidebar for phones, opened from a menu button.
 export function MobileMenu({
@@ -16,6 +17,7 @@ export function MobileMenu({
   icons: Record<string, ReactNode>;
   footer: ReactNode;
 }) {
+  const ui = useUi();
   const [open, setOpen] = useState(false);
   const panelId = useId();
 
@@ -39,7 +41,7 @@ export function MobileMenu({
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label="Open menu"
+        aria-label={ui.openMenu}
         onClick={() => setOpen(true)}
         className="flex h-9 w-9 items-center justify-center rounded-ctl border border-line text-muted hover:text-text"
       >
@@ -50,14 +52,14 @@ export function MobileMenu({
           id={panelId}
           role="dialog"
           aria-modal="true"
-          aria-label="Menu"
+          aria-label={ui.menu}
           className="fixed inset-0 z-40 flex flex-col overflow-y-auto bg-bg"
         >
           <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
-            <span className="font-heading font-semibold">Menu</span>
+            <span className="font-heading font-semibold">{ui.menu}</span>
             <button
               type="button"
-              aria-label="Close menu"
+              aria-label={ui.closeMenu}
               onClick={() => setOpen(false)}
               className="flex h-9 w-9 items-center justify-center rounded-ctl border border-line text-muted hover:text-text"
             >

@@ -17,6 +17,8 @@ import { KB, MB, formatBytes } from "@/lib/format";
 import { takeHandoff } from "@/lib/handoff";
 import type { EngineJob } from "@/lib/engines/types";
 import type { Engine, FileInput, Preset, ToolOption } from "@/lib/tools";
+import { useLocale, useUi } from "@/lib/i18n/LocaleProvider";
+import type { UiText } from "@/lib/i18n/ui";
 
 // The shared shell every file tool uses: pick a file, see it against the
 // limit, run the engine in a worker, then download the result.
@@ -77,7 +79,7 @@ function isPhone(): boolean {
   );
 }
 
-function checkFile(file: File, input: FileInput): Problem | null {
+function checkFile(file: File, input: FileInput, ui: UiText): Problem | null {
   const name = file.name.toLowerCase();
   const typeOk =
     input.mimePrefixes.some((prefix) => file.type.startsWith(prefix)) ||
@@ -92,35 +94,17 @@ function checkFile(file: File, input: FileInput): Problem | null {
         hint: input.commonMistake.hint,
       };
     }
-    return {
-      message: `That file is not ${input.article} ${input.noun}.`,
-      hint: `Choose ${input.article} ${input.noun}, such as ${input.examples}.`,
-    };
+    return ui.noun(input).wrongType;
   }
   if (file.size === 0) {
-    return {
-      message: "That file is empty. It is 0 bytes.",
-      hint: "It may not have finished downloading or saving. Choose a different file.",
-    };
+    return ui.emptyFile;
   }
   const phone = isPhone() && input.maxBytesPhone !== undefined;
   const cap = phone ? (input.maxBytesPhone as number) : input.maxBytes;
   if (file.size > cap) {
-    return {
-      message: `That file is ${formatBytes(file.size)}. This tool takes files up to ${formatBytes(cap)}${phone ? " on a phone" : ""}.`,
-      hint: phone
-        ? "Larger files take too long on a phone and the browser may stop the tab. Use a computer for this file, or choose a smaller one."
-        : "Larger files take too long to process in a browser. Choose a smaller file.",
-    };
+    return ui.tooBig(formatBytes(file.size), formatBytes(cap), phone);
   }
   return null;
-}
-
-function formatSeconds(seconds: number): string {
-  if (seconds < 1.5) return "1 second";
-  if (seconds < 60) return `${Math.round(seconds)} seconds`;
-  const minutes = Math.floor(seconds / 60);
-  return `${minutes} min ${Math.round(seconds - minutes * 60)} s`;
 }
 
 // "MP4, MOV, WEBM" from the tool's accepted file endings.
@@ -129,9 +113,9 @@ function formatList(input: FileInput): string {
   return names.join(", ");
 }
 
-function typeLabel(file: File): string {
+function typeLabel(file: File, fallback: string): string {
   const dot = file.name.lastIndexOf(".");
-  return dot > 0 ? file.name.slice(dot + 1).toUpperCase() : "File";
+  return dot > 0 ? file.name.slice(dot + 1).toUpperCase() : fallback;
 }
 
 // Opens a picture on the page and hands back a decoded copy. Used for SVG,
@@ -186,6 +170,9 @@ export function ToolShell({
   batch = false,
   slug,
 }: ToolShellProps) {
+  const ui = useUi();
+  const locale = useLocale();
+  const noun = ui.noun(input);
   const presetTargetBytes =
     preset.kind === "target-size" ? preset.targetBytes : undefined;
   const userCanSetTarget =
@@ -252,15 +239,11 @@ export function ToolShell({
       : [picked[0]];
     if (input.maxFiles !== undefined && list.length > input.maxFiles) {
       setFiles([]);
-      setPhase({
-        name: "error",
-        message: `That is ${list.length} files. This tool takes up to ${input.maxFiles} at once.`,
-        hint: `Pick ${input.maxFiles} or fewer, then run the rest as a second batch.`,
-      });
+      setPhase({ name: "error", ...ui.tooMany(list.length, input.maxFiles) });
       return;
     }
     for (const file of list) {
-      const problem = checkFile(file, input);
+      const problem = checkFile(file, input, ui);
       if (problem) {
         setFiles([]);
         setPhase({
@@ -327,7 +310,7 @@ export function ToolShell({
     const job: EngineJob = { preset, targetBytes, settings };
     const startedAt = clockMs();
     const total = list.length;
-    setPhase({ name: "working", file: list[0], progress: 0, note: `Image 1 of ${total}` });
+    setPhase({ name: "working", file: list[0], progress: 0, note: ui.imageOf(1, total) });
 
     let cancelled = false;
     let current: EngineRun | null = null;
@@ -342,7 +325,7 @@ export function ToolShell({
 
     for (let index = 0; index < total && !cancelled; index++) {
       const item = list[index];
-      const note = `Image ${index + 1} of ${total}`;
+      const note = ui.imageOf(index + 1, total);
       const run = runEngine(
         () => createEngineWorker(engine),
         item,
@@ -373,14 +356,13 @@ export function ToolShell({
     runRef.current = null;
 
     if (cancelled) {
-      setPhase({ name: "picked", file: list[0], note: "Cancelled. Your files were not changed." });
+      setPhase({ name: "picked", file: list[0], note: ui.cancelledMany });
       return;
     }
     if (packed.length === 0) {
       setPhase({
         name: "error",
-        message: "None of the images could be processed.",
-        hint: "The files may be damaged or in a format this browser cannot open. Try saving them as JPG or PNG first.",
+        ...ui.noneProcessed,
         file: list[0],
       });
       return;
@@ -390,13 +372,10 @@ export function ToolShell({
     clearResultUrl();
     const url = URL.createObjectURL(zip);
     urlRef.current = url;
-    const details = [
-      `${packed.length} of ${total} images done, in one ZIP.`,
-    ];
+    const details = [ui.batchDone(packed.length, total)];
     if (failed.length > 0) {
       const named = failed.slice(0, 3).join(", ");
-      const more = failed.length > 3 ? ` and ${failed.length - 3} more` : "";
-      details.push(`Could not open ${named}${more}. Try saving those as JPG first.`);
+      details.push(ui.couldNotOpen(named, Math.max(0, failed.length - 3)));
     }
     setPhase({
       name: "done",
@@ -440,8 +419,8 @@ export function ToolShell({
       } catch {
         setPhase({
           name: "error",
-          message: `This ${input.noun} could not be opened.`,
-          hint: "The file may be damaged, or it may have no width and height set inside it.",
+          message: noun.cannotOpen,
+          hint: ui.cannotOpenHint,
         });
         return;
       }
@@ -450,7 +429,7 @@ export function ToolShell({
     const onProgress = (value: number, note?: string) =>
       setPhase((current) =>
         current.name === "working"
-          ? { ...current, progress: value, note }
+          ? { ...current, progress: value, note: locale === "en" ? note : undefined }
           : current,
       );
     // PDF.js draws on a page canvas, so these PDF tools run on the page.
@@ -491,7 +470,9 @@ export function ToolShell({
           size: blob.size,
           fileName,
           url,
-          details,
+          // The engines describe their work in English. A translated page
+          // shows only the sizes and time, which are in its language.
+          details: locale === "en" ? details : [],
           seconds: (clockMs() - startedAt) / 1000,
           isPicture: blob.type.startsWith("image/"),
         });
@@ -501,7 +482,7 @@ export function ToolShell({
           setPhase({
             name: "picked",
             file,
-            note: "Cancelled. Your file was not changed.",
+            note: ui.cancelledOne,
             previewUrl,
           });
         } else if (error instanceof EngineError) {
@@ -514,8 +495,7 @@ export function ToolShell({
         } else {
           setPhase({
             name: "error",
-            message: "Something went wrong while working on your file.",
-            hint: "Try again. If it keeps failing, reload the page.",
+            ...ui.somethingWrong,
             file,
           });
         }
@@ -618,12 +598,12 @@ export function ToolShell({
   let status = "";
   if (phase.name === "picked") {
     status = many
-      ? `${files.length} files picked. ${formatBytes(totalSize)}.`
-      : `${phase.file.name} picked. ${formatBytes(phase.file.size)}.`;
+      ? ui.pickedMany(files.length, formatBytes(totalSize))
+      : ui.pickedOne(phase.file.name, formatBytes(phase.file.size));
   } else if (phase.name === "working") {
-    status = phase.note ? `${phase.note}.` : "Working.";
+    status = phase.note ? `${phase.note}.` : `${ui.working}.`;
   } else if (phase.name === "done") {
-    status = `Done. The result is ${formatBytes(phase.size)}.`;
+    status = ui.doneStatus(formatBytes(phase.size));
   } else if (phase.name === "error") {
     status = `${phase.message} ${phase.hint}`;
   }
@@ -678,6 +658,7 @@ export function ToolShell({
               limitBytes={targetBytes}
               sizeBytes={shownSize}
               scaleBytes={file?.size}
+              locale={locale}
             />
           </div>
         )}
@@ -689,26 +670,28 @@ export function ToolShell({
             }`}
           >
             <p className="font-heading text-lg font-semibold">
-              {input.multiple
-                ? `Drop ${input.noun}s here`
-                : `Drop ${input.article} ${input.noun} here`}
+              {noun.drop}
             </p>
-            <p className="mt-1 mb-3 text-sm text-muted">or</p>
+            <p className="mt-1 mb-3 text-sm text-muted">{ui.or}</p>
             <button
               type="button"
               className={primaryButton}
-              title="Shortcut: Ctrl O, or Cmd O on a Mac"
+              title={ui.shortcutOpen}
               onClick={() => fileInputRef.current?.click()}
             >
-              {input.multiple ? `Choose ${input.noun}s` : `Choose ${input.noun}`}
+              {noun.choose}
             </button>
             <p className="mt-4 text-sm text-muted">{formatList(input)}</p>
             <p className="mt-1 max-w-[46ch] text-sm text-muted">
               {input.maxFiles !== undefined
-                ? `Up to ${input.maxFiles} files at once. Each can be up to ${formatBytes(input.maxBytes)} on a computer${input.maxBytesPhone !== undefined ? ` and ${formatBytes(input.maxBytesPhone)} on a phone` : ""}, because your device does the work.`
+                ? ui.capsMany(
+                    input.maxFiles,
+                    formatBytes(input.maxBytes),
+                    input.maxBytesPhone !== undefined ? formatBytes(input.maxBytesPhone) : undefined,
+                  )
                 : input.maxBytesPhone !== undefined
-                ? `Up to ${formatBytes(input.maxBytes)} on a computer and ${formatBytes(input.maxBytesPhone)} on a phone, because your device does the work. You can also paste a file.`
-                : `Up to ${formatBytes(input.maxBytes)}, because your device does the work. You can also paste a file.`}
+                ? ui.capsPhone(formatBytes(input.maxBytes), formatBytes(input.maxBytesPhone))
+                : ui.caps(formatBytes(input.maxBytes))}
             </p>
           </div>
         )}
@@ -716,11 +699,11 @@ export function ToolShell({
         {file && phase.name !== "error" && (
           <p className="flex items-baseline gap-3">
             <span className="min-w-0 truncate font-semibold">
-              {many ? `${files.length} files` : file.name}
+              {many ? ui.filesCount(files.length) : file.name}
             </span>
             {!many && (
               <span className="shrink-0 text-sm text-muted">
-                {typeLabel(file)}
+                {typeLabel(file, ui.fileFallback)}
               </span>
             )}
             <span className="ml-auto shrink-0">
@@ -734,7 +717,7 @@ export function ToolShell({
             {hasTarget && userCanSetTarget && (
               <div className="mt-4">
                 <label htmlFor={targetId} className="block text-sm text-muted">
-                  Target size in {unitLabel}
+                  {ui.targetSize(unitLabel)}
                 </label>
                 <input
                   id={targetId}
@@ -750,7 +733,7 @@ export function ToolShell({
                 />
                 {!targetValid && (
                   <p id={targetErrorId} className="mt-1 text-sm text-over">
-                    Type a number above 0, for example 10.
+                    {ui.targetInvalid}
                   </p>
                 )}
               </div>
@@ -783,29 +766,29 @@ export function ToolShell({
                         type="button"
                         className={listButton}
                         disabled={index === 0}
-                        aria-label={`Move ${item.name} up`}
+                        aria-label={ui.moveUp(item.name)}
                         onClick={() => changeList(index, "up")}
                       >
-                        Up
+                        {ui.up}
                       </button>
                       <button
                         type="button"
                         className={listButton}
                         disabled={index === files.length - 1}
-                        aria-label={`Move ${item.name} down`}
+                        aria-label={ui.moveDown(item.name)}
                         onClick={() => changeList(index, "down")}
                       >
-                        Down
+                        {ui.down}
                       </button>
                       </>
                       )}
                       <button
                         type="button"
                         className={listButton}
-                        aria-label={`Remove ${item.name}`}
+                        aria-label={ui.removeNamed(item.name)}
                         onClick={() => changeList(index, "remove")}
                       >
-                        Remove
+                        {ui.remove}
                       </button>
                     </li>
                   ))}
@@ -819,14 +802,12 @@ export function ToolShell({
                       fileInputRef.current?.click();
                     }}
                   >
-                    Add more files
+                    {ui.addMore}
                   </button>
                   {input.minFiles !== undefined &&
                     files.length < input.minFiles && (
                       <p className="mt-2 text-sm text-muted">
-                        Add at least {input.minFiles - files.length} more{" "}
-                        {input.minFiles - files.length === 1 ? "file" : "files"} to
-                        continue.
+                        {ui.addAtLeast(input.minFiles - files.length)}
                       </p>
                     )}
                 </div>
@@ -902,12 +883,12 @@ export function ToolShell({
                   ? (() => {
                       const overCount = files.filter((item) => item.size > targetBytes).length;
                       return overCount === 0
-                        ? "Every image already fits the target."
-                        : `${overCount} of ${files.length} images are over the target.`;
+                        ? ui.everyImageFits
+                        : ui.imagesOver(overCount, files.length);
                     })()
                   : phase.file.size > targetBytes
-                  ? `This file is ${formatBytes(phase.file.size - targetBytes)} over the target.`
-                  : "This file already fits the target."}
+                  ? ui.fileOverBy(formatBytes(phase.file.size - targetBytes))
+                  : ui.fileFits}
               </p>
             )}
             {phase.note && <p className="mt-3 text-sm">{phase.note}</p>}
@@ -933,7 +914,7 @@ export function ToolShell({
                 className={secondaryButton}
                 onClick={startOver}
               >
-                Change file
+                {ui.changeFile}
               </button>
             </div>
           </>
@@ -942,11 +923,11 @@ export function ToolShell({
         {phase.name === "working" && (
           <>
             <p className="mt-4">
-              {phase.note ?? "Working"}: {Math.round(phase.progress * 100)}%
+              {phase.note ?? ui.working}: {Math.round(phase.progress * 100)}%
             </p>
             <div
               role="progressbar"
-              aria-label="Progress"
+              aria-label={ui.progress}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(phase.progress * 100)}
@@ -963,7 +944,7 @@ export function ToolShell({
                 className={secondaryButton}
                 onClick={() => runRef.current?.cancel()}
               >
-                Cancel
+                {ui.cancel}
               </button>
             </div>
           </>
@@ -976,47 +957,45 @@ export function ToolShell({
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={phase.url}
-                alt="Preview of the result"
+                alt={ui.resultPreview}
                 className="mt-3 h-[150px] w-full bg-bg object-contain"
               />
             )}
             <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
-              <dt className="text-muted">Original</dt>
+              <dt className="text-muted">{ui.original}</dt>
               <dd>{formatBytes(originalSize ?? phase.file.size)}</dd>
               {targetBytes !== undefined && (
                 <>
-                  <dt className="text-muted">Target</dt>
+                  <dt className="text-muted">{ui.target}</dt>
                   <dd>
                     {formatBytes(targetBytes)}
-                    {phase.batch ? " per image" : ""}
+                    {phase.batch ? ui.perImage : ""}
                   </dd>
                 </>
               )}
-              <dt className="text-muted">Result</dt>
+              <dt className="text-muted">{ui.result}</dt>
               <dd className="font-semibold">{formatBytes(phase.size)}</dd>
             </dl>
             {targetBytes !== undefined && phase.batch &&
               (phase.batch.over === 0 ? (
-                <p className="mt-2">Every image fits under the target.</p>
+                <p className="mt-2">{ui.batchAllFit}</p>
               ) : (
                 <p className="mt-2 text-over">
-                  {phase.batch.over} of {phase.batch.done} images are still over
-                  the target. Try a larger target for those.
+                  {ui.batchOver(phase.batch.over, phase.batch.done)}
                 </p>
               ))}
             {targetBytes !== undefined && !phase.batch &&
               (phase.size <= targetBytes ? (
-                <p className="mt-2">The result fits under the target.</p>
+                <p className="mt-2">{ui.resultFits}</p>
               ) : (
                 <p className="mt-2 text-over">
-                  Still {formatBytes(phase.size - targetBytes)} over the
-                  target. Try a larger target or a shorter file.
+                  {ui.stillOver(formatBytes(phase.size - targetBytes))}
                 </p>
               ))}
             <p className="mt-1 text-sm text-muted">
               {isFakeEngine(engine)
-                ? "Test engine: it waits 3 seconds and returns the same file."
-                : [...phase.details, `Took ${formatSeconds(phase.seconds)}.`].join(" ")}
+                ? ui.testEngine
+                : [...phase.details, ui.took(ui.seconds(phase.seconds))].join(" ")}
             </p>
             <div className="mt-4 flex flex-wrap gap-3">
               <a
@@ -1026,14 +1005,14 @@ export function ToolShell({
                 data-pm-goal="file_download"
                 data-pm-goal-tool={slug}
               >
-                {phase.batch ? "Download ZIP" : "Download file"}
+                {phase.batch ? ui.downloadZip : ui.downloadFile}
               </a>
               <button
                 type="button"
                 className={secondaryButton}
                 onClick={startOver}
               >
-                Start over
+                {ui.startOver}
               </button>
             </div>
           </>
@@ -1050,7 +1029,7 @@ export function ToolShell({
                   className={primaryButton}
                   onClick={() => start(phase.file as File)}
                 >
-                  Try again
+                    {ui.tryAgain}
                 </button>
               )}
               <button
@@ -1058,7 +1037,7 @@ export function ToolShell({
                 className={phase.file ? secondaryButton : primaryButton}
                 onClick={startOver}
               >
-                {phase.file ? "Start over" : `Choose a different file`}
+                {phase.file ? ui.startOver : ui.chooseDifferent}
               </button>
             </div>
           </>

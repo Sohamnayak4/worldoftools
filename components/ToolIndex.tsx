@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Search } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { type NavCategory, matchTools } from "@/lib/navMatch";
+import { useUi } from "@/lib/i18n/LocaleProvider";
 
 const subscribePopState = (callback: () => void) => {
   window.addEventListener("popstate", callback);
@@ -34,6 +35,7 @@ export function ToolIndex({
   // phones, so the aside stays near the top there.
   drop?: ReactNode;
 }) {
+  const ui = useUi();
   const urlQuery = useSyncExternalStore(subscribePopState, getSearchQuery, getEmptyQuery);
   const [typed, setTyped] = useState<string | null>(null);
   const query = typed ?? urlQuery;
@@ -65,7 +67,7 @@ export function ToolIndex({
           <div className="mt-auto max-w-[640px] pt-8">
             <div className="relative">
               <label htmlFor="tool-search" className="sr-only">
-                Search tools
+                {ui.searchTools}
               </label>
               <Search
                 size={20}
@@ -78,7 +80,7 @@ export function ToolIndex({
                 type="search"
                 value={query}
                 onChange={(event) => setTyped(event.target.value)}
-                placeholder="Search tools, like discord or heic"
+                placeholder={ui.homeSearchPlaceholder}
                 autoComplete="off"
                 className="w-full rounded-ctl border border-line bg-surface py-3.5 pr-14 pl-12 text-lg placeholder:text-muted"
               />
@@ -96,7 +98,7 @@ export function ToolIndex({
         {drop && <div className="lg:col-start-1">{drop}</div>}
       </div>
       <p role="status" className="mt-2 min-h-5 text-sm text-muted">
-        {!searching ? "" : count === 0 ? "No tools match that search. Try a shorter word." : `${count} ${count === 1 ? "tool" : "tools"} match.`}
+        {!searching ? "" : count === 0 ? ui.noToolsMatchHome : ui.toolsMatch(count)}
       </p>
 
       {!searching && featured}
@@ -106,9 +108,13 @@ export function ToolIndex({
           <section key={category.id} className="break-inside-avoid pb-8">
             <h2 className="flex items-center gap-2 border-b border-line pb-2 text-base font-semibold">
               <span className="text-accent-ink">{icons[`category:${category.id}`]}</span>
-              <Link href={`/${category.id}`} className="no-underline hover:text-accent-ink">
-                {category.label}
-              </Link>
+              {category.linked === false ? (
+                category.label
+              ) : (
+                <Link href={`/${category.id}`} className="no-underline hover:text-accent-ink">
+                  {category.label}
+                </Link>
+              )}
               <span className="text-sm font-normal text-muted">{category.tools.length}</span>
             </h2>
             <ul className="mt-1">

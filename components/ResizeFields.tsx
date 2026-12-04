@@ -1,11 +1,13 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useUi } from "@/lib/i18n/LocaleProvider";
 
 // Width and height fields for the resize tool, with a small preview.
 // Reports the chosen size in pixels, or null while it is not valid.
 
 export type PixelSize = { width: number; height: number };
+
 
 const MAX_SIDE = 12000;
 const fieldClass =
@@ -27,6 +29,7 @@ export function ResizeFields({
   url: string;
   onChange: (size: PixelSize | null) => void;
 }) {
+  const ui = useUi();
   const [original, setOriginal] = useState<PixelSize | null>(null);
   const [widthText, setWidthText] = useState("");
   const [heightText, setHeightText] = useState("");
@@ -81,15 +84,14 @@ export function ResizeFields({
     <div className="mt-3">
       {previewFailed ? (
         <p className="flex h-[120px] items-center bg-bg px-3 text-sm text-muted">
-          This browser cannot preview this image. Type the width and height
-          you want.
+          {ui.resizePreviewFailed}
         </p>
       ) : (
         // A local preview of the visitor's own file. next/image does not apply.
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={url}
-          alt="Preview of your image"
+          alt={ui.resizePreviewAlt}
           className="h-[120px] w-full bg-bg object-contain"
           onLoad={(event) => {
             const size = {
@@ -108,13 +110,13 @@ export function ResizeFields({
       )}
       <p className="mt-2 text-sm text-muted">
         {original
-          ? `Original size: ${original.width} by ${original.height} pixels.`
-          : "Reading the image size."}
+          ? ui.resizeOriginal(original.width, original.height)
+          : ui.resizeReading}
       </p>
       <div className="mt-2 flex flex-wrap gap-x-6 gap-y-3">
         <div>
           <label htmlFor={widthId} className="block text-sm text-muted">
-            Width in pixels
+            {ui.widthPx}
           </label>
           <input
             id={widthId}
@@ -128,7 +130,7 @@ export function ResizeFields({
         </div>
         <div>
           <label htmlFor={heightId} className="block text-sm text-muted">
-            Height in pixels
+            {ui.heightPx}
           </label>
           <input
             id={heightId}
@@ -150,18 +152,18 @@ export function ResizeFields({
             onChange={(event) => setLocked(event.target.checked)}
             className="h-4 w-4 accent-[var(--accent)]"
           />
-          Keep proportions
+          {ui.keepProportions}
         </label>
         <button type="button" className={smallButton} onClick={() => scaleTo(0.5)}>
-          Half size
+          {ui.halfSize}
         </button>
         <button type="button" className={smallButton} onClick={() => scaleTo(0.25)}>
-          Quarter size
+          {ui.quarterSize}
         </button>
       </div>
       <p id={errorId} className="mt-2 min-h-5 text-sm text-over">
         {invalid
-          ? `Type whole numbers from 1 to ${MAX_SIDE} for both sides.`
+          ? ui.resizeInvalid(MAX_SIDE)
           : null}
       </p>
     </div>

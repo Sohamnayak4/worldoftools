@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "audit": "tsc lib/tools.ts --outDir .audit --module nodenext --moduleResolution nodenext --target es2022 --skipLibCheck && node scripts/audit-registry.mjs"
+    "audit": "tsc lib/tools.ts --outDir .audit --module nodenext --moduleResolution nodenext --target es2022 --skipLibCheck && node scripts/audit-registry.mjs",
+    "audit:i18n": "tsc lib/i18n/content/index.ts --outDir .audit --rootDir lib --module nodenext --moduleResolution nodenext --target es2022 --skipLibCheck && node scripts/audit-i18n.mjs"
   },
   "dependencies": {
     "@cantoo/pdf-lib": "^2.11.1",
